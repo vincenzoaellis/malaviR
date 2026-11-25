@@ -30,7 +30,7 @@
 #' A name match is not a concept match, and the family/order steps are the ones to
 #' watch. They rest on MalAvi's \code{FAMILY_NAME}, the least maintained field in
 #' the release: where MalAvi files a genus under an old family, the pool becomes
-#' the current membership of that family name and a lone same-epithet bird can win.
+#' the current membership of that family name and a single species with the same epithet can be matched by mistake.
 #' Version 1.1.2 corrected eight species that had been matched this way (among them
 #' \emph{Tiaris obscura}, a Peruvian grassquit, to \emph{Akialoa obscura}, an
 #' extinct Hawaiian honeycreeper) and added a guard that declines a genus-changing

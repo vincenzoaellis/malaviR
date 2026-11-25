@@ -3,8 +3,8 @@
 **A seventh table, "Genomic Resources".** `extract_table("Genomic Resources")` (key
 `genomic_resources`) lists genomes, transcriptomes and other large sequence records tied to
 a cyt b lineage: the kind of record, its accession and database, its length, the host it
-came from, the study and DOI, and where the row came from. The first rows are the avian
-haemosporidian mitochondrial genomes of the malaviTree backbone whose cytochrome b barcode
+came from, the study and DOI, and where the row came from. The first rows are avian
+haemosporidian mitochondrial genomes whose cytochrome b barcode
 is identical to a MalAvi lineage over the whole 479 bp window (seeded 2026-10-14); records
 whose barcode differs are not in the table. A bundled release that predates the table
 returns it empty, with its eleven columns, so code written against it runs on every release.
@@ -17,7 +17,7 @@ returns it empty, with its eleven columns, so code written against it runs on ev
 `merged_into` and `removed`, each with the old and new name and sequence, the date, the
 reason, the source and the release it first appeared in. It follows the curators' decision
 of 2026-09-24 that a partial lineage completed by a full sequence keeps its old name, and
-that no name changes without a public trail. A bundled release that predates the table
+that no name is changed without a public record of the change. A bundled release that predates the table
 returns it empty, with its ten columns, so code written against it runs on every release.
 
 **`lineage_history_map(names)`** follows names from an older analysis forward through that
@@ -33,8 +33,8 @@ carries one and bundles it empty otherwise.
 
 # malaviR 1.3.2
 
-The genus check's sentence is now the short form: the count, the rule once, and the
-lineage names. The per-lineage detail (neighbour counts, nearest sequence, distance) is
+The sentence printed by the genus check is now shorter. It gives the count, the rule stated once, and the
+lineage names. The per-lineage detail (neighbor counts, nearest sequence, distance) is
 in the table the check computes, not in the sentence the website shows.
 
 # malaviR 1.3.1

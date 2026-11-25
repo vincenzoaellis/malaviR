@@ -77,15 +77,17 @@ lineage_studies <- function(version = "latest", references = FALSE) {
 #' per-lineage table that pairs how many studies report a lineage
 #' (\code{\link{lineage_studies}}) with how many \emph{singleton} substitutions the
 #' lineage carries in its cytochrome \emph{b} sequence. A singleton substitution is
-#' a base the lineage \strong{alone} carries at a well-covered alignment site: the
-#' signature of a sequencing error, since a real variant is shared by more than
-#' one lineage. Each singleton substitution is classified, against the consensus
+#' a base the lineage \strong{alone} carries at a well-covered alignment site. Such
+#' a base may indicate a sequencing error, since a real variant is usually shared by more than
+#' one lineage, although a singleton can also be a real variant. Every lineage that
+#' differs from all others by a base it alone carries has a singleton, so a
+#' singleton is not by itself evidence of error. Each singleton substitution is classified, against the consensus
 #' codon (frame 1, genetic code 4) with the singleton base swapped in, as
 #' synonymous, non-synonymous, or stop-creating.
 #'
-#' This makes the database-wide version of Staffan Bensch's observation
-#' straightforward: lineages reported by a single study that also carry several
-#' singleton non-synonymous changes are the strongest sequencing-error candidates.
+#' This allows Staffan Bensch's observation to be examined across the whole
+#' database: lineages reported by a single study that also carry several
+#' singleton non-synonymous changes are the most likely to contain sequencing errors.
 #' For example, filter to \code{in_hosts_table & n_studies == 1} and compare
 #' \code{n_singleton_nonsynonymous} against well-replicated lineages.
 #'

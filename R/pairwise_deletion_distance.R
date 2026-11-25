@@ -32,7 +32,7 @@
 #'   \item references sharing less than that, again by rate.
 #' }
 #'
-#' Each tier answers a way the naive ordering misleads. Ranking on the raw mismatch
+#' Each tier corrects one way in which ordering by the raw mismatch count alone would mislead. Ranking on the raw mismatch
 #' \emph{count} lets a barely-overlapping reference win by having less to disagree
 #' over, so the rate is used instead. A reference sharing no determined position with
 #' the query also has \code{distance == 0} under pairwise deletion, so an exact match

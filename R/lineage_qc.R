@@ -78,7 +78,7 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #' a single, already-aligned cytochrome \emph{b} barcode (479 bp by default). It
 #' does \strong{not} decide whether a lineage is real; it flags features that are
 #' surprising relative to curated MalAvi diversity so you can review them by hand.
-#' Read warnings as "worth a look", not "this is definitely an error".
+#' A warning means that the feature should be checked, not that it is an error.
 #'
 #' The query must already be aligned to the MalAvi barcode (same length and
 #' reading frame as the reference). For an unaligned sequence, find its closest
@@ -94,13 +94,14 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #' \code{possible_error} -- including a described \emph{Leucocytozoon} species at
 #' a score of 0. No term was normalized by distance, so the composite was in
 #' effect a measure of how divergent a sequence is, and divergence is the one
-#' property a genuinely new lineage has. It could not tell an artifact from a
-#' discovery, while its call names implied it could.
+#' property a genuinely new lineage has. It could not distinguish a sequencing artifact from a
+#' genuinely new lineage, although the names of its calls implied that it could.
 #'
-#' What remains is every count it was made of, each a checkable fact, in
-#' \code{summary} as one row per query -- so \code{rbind}-ing the summaries of a
-#' set of sequences gives a table to sort, filter and model. Judging them is left
-#' to you, because it depends on what you are screening: a within-sample ASV set,
+#' What remains is each of the counts the score was built from, in
+#' \code{summary} as one row per query, so that \code{rbind}-ing the summaries of a
+#' set of sequences gives a table to sort, filter and model. Each count is a fact that
+#' can be checked. Judging the counts is left
+#' to you, because the appropriate thresholds depend on what you are screening: a within-sample ASV set,
 #' a set of new deposits, and a re-check of the database itself do not want the
 #' same thresholds. The
 #' translation uses genetic code 4 (protozoan mitochondrial), the correct code
@@ -112,8 +113,8 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #' The screen compares the query against every sequence in \code{reference}. A
 #' query taken from the MalAvi release is therefore in its own reference: it
 #' matches itself at distance 0 and always returns \code{call = "known_lineage"},
-#' whatever its own quality. The failure mode is a confident-looking pass rather
-#' than an error, so it is easy to miss.
+#' whatever its own quality. In that case the result is a pass that looks confident rather
+#' than an error, so the problem is easy to miss.
 #'
 #' To QC a lineage that is already in the database, hold it out of the reference:
 #'
