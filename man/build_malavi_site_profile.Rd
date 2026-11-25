@@ -7,7 +7,8 @@
 build_malavi_site_profile(
   reference = NULL,
   version = "latest",
-  pseudocount = 0.01
+  pseudocount = 0.01,
+  window_first = NULL
 )
 }
 \arguments{
@@ -32,6 +33,12 @@ small amount to every base lifts those zeros just off the floor. A small
 value (0.01) barely perturbs the observed frequencies, so genuinely
 unobserved bases stay very rare (and thus stay flag-worthy); a larger value
 would make never-seen bases look more ordinary.}
+
+\item{window_first}{The first frame column in the alignment: 1 (a 479-column
+alignment) or 2 (a 478-column alignment that starts at frame column 2). It
+sets \code{codon_position}. Leave it \code{NULL} (the default) to take it
+from the bundled release; see \emph{Reading frame} in
+\code{\link{lineage_qc}} for how a supplied \code{reference} is read.}
 }
 \value{
 A \code{data.frame} with one row per alignment position (one row per
@@ -39,10 +46,13 @@ A \code{data.frame} with one row per alignment position (one row per
   \describe{
     \item{\code{position}}{the site's index along the barcode, i.e. its 1-based
       column number in the alignment (1 = first aligned base).}
-    \item{\code{codon_position}}{where the site falls within its codon under
-      reading frame 1: 1, 2, or 3 (position 1 -> 1, 2 -> 2, 3 -> 3, 4 -> 1, ...).
-      Third-position sites tolerate synonymous change, so this flags how
-      constrained the site is expected to be.}
+    \item{\code{codon_position}}{where the site falls within its codon: 1, 2,
+      or 3. In a 479-column alignment reading frame 1 starts at position 1
+      (position 1 -> 1, 2 -> 2, 3 -> 3, 4 -> 1, ...). In the 478-column
+      alignment of a release that starts at frame column 2, position 1 is
+      codon position 2 (position 1 -> 2, 2 -> 3, 3 -> 1, ...); see
+      \code{\link{malavi_window}}. Third-position sites tolerate synonymous
+      change, so this flags how constrained the site is expected to be.}
     \item{\code{n_seqs}}{number of sequences with a called base (A/C/G/T)
       at the site (i.e. not a gap or ambiguity).}
     \item{\code{count_A}, \code{count_C}, \code{count_G}, \code{count_T}}{number
@@ -62,7 +72,7 @@ A \code{data.frame} with one row per alignment position (one row per
 \description{
 \strong{Experimental.} A helper used by \code{\link{lineage_qc}}. In an
 aligned set of sequences, every column (a
-"site", i.e. one position along the 479 bp barcode) lines up the same base
+"site", i.e. one position along the barcode) lines up the same base
 across all lineages. This function walks the alignment column by column and
 records, for each site, which DNA bases (A/C/G/T) occur there and how often --
 the consensus (most common) base, how variable the site is, and so on. The QC

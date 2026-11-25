@@ -82,8 +82,11 @@ lineage_studies <- function(version = "latest", references = FALSE) {
 #' one lineage, although a singleton can also be a real variant. Every lineage that
 #' differs from all others by a base it alone carries has a singleton, so a
 #' singleton is not by itself evidence of error. Each singleton substitution is classified, against the consensus
-#' codon (frame 1, genetic code 4) with the singleton base swapped in, as
-#' synonymous, non-synonymous, or stop-creating.
+#' codon (the barcode's reading frame, genetic code 4) with the singleton base
+#' swapped in, as synonymous, non-synonymous, or stop-creating. A singleton in a
+#' codon that is not complete in the alignment (the unfinished last codon, and in
+#' a release cut to the 478 bp barcode the first two positions, whose codon lost
+#' its first base) is counted but not classified; see \code{\link{malavi_window}}.
 #'
 #' This allows Staffan Bensch's observation to be examined across the whole
 #' database: lineages reported by a single study that also carry several
@@ -109,6 +112,15 @@ lineage_studies <- function(version = "latest", references = FALSE) {
 #'   substitutions.
 #' @param studies If \code{TRUE} (default), join study counts from
 #'   \code{\link{lineage_studies}} by lineage name.
+#' @param window_first The first frame column in the alignment: 1 (a 479-column
+#'   alignment) or 2 (a 478-column alignment that starts at frame column 2).
+#'   \code{NULL} (the default) takes it from the bundled release, as described
+#'   under \emph{Reading frame} in \code{\link{lineage_qc}}. The window is
+#'   recorded on the result as \code{window_first} in
+#'   \code{attr(x, "malavi_meta")} only when it is not 1. A result whose
+#'   \code{malavi_meta} attribute, or its \code{window_first} element, is
+#'   missing is read as window 1. Such a result can come from operations that
+#'   drop attributes, such as \code{dplyr} verbs or \code{rbind}.
 #' @return A \code{data.frame}, one row per sequence in the alignment, with
 #'   \describe{
 #'     \item{\code{lineage}}{the MalAvi lineage name parsed from the sequence name.}
@@ -158,7 +170,7 @@ lineage_studies <- function(version = "latest", references = FALSE) {
 #' aln <- extract_alignment(genus = "Plasmodium")
 #' rownames(aln) <- clean_names(rownames(aln))
 #' d <- dist.dna(aln, model = "raw", pairwise.deletion = TRUE, as.matrix = TRUE)
-#' near_sgs1 <- names(which(d["SGS1", ] <= 3 / 479))
+#' near_sgs1 <- names(which(d["SGS1", ] <= 3 / ncol(aln)))
 #'
 #' lineage_screen() %>%
 #'   filter(in_hosts_table, lineage %in% near_sgs1) %>%
@@ -170,10 +182,15 @@ lineage_studies <- function(version = "latest", references = FALSE) {
 lineage_screen <- function(version = "latest", reference = NULL,
                            genus = c("all", "Plasmodium", "Haemoproteus",
                                      "Leucocytozoon"),
-                           min_site_coverage = 0.5, studies = TRUE) {
+                           min_site_coverage = 0.5, studies = TRUE,
+                           window_first = NULL) {
   genus   <- match.arg(genus)
   charmat <- .qc_char_matrix(reference, version)
   parsed  <- .lineage_parse_names(rownames(charmat))
+  ## the reading frame of the alignment (R/window.R), for codon classification
+  window_first <- .malavi_window_for(
+    window_first, n_columns = ncol(charmat), reference_supplied = !is.null(reference),
+    version = version)
 
   ## Optionally restrict the screen to a single parasite genus. The three avian
   ## haemosporidian genera are deeply divergent, so pooling them dilutes
@@ -191,11 +208,12 @@ lineage_screen <- function(version = "latest", reference = NULL,
   }
 
   codemat <- .qc_code_matrix(charmat)
-  site_profile <- .qc_site_profile(charmat)
+  site_profile <- .qc_site_profile(charmat, window_first = window_first)
 
   n_seq <- nrow(charmat)
   min_cov_count <- ceiling(min_site_coverage * n_seq)
-  singletons <- .qc_singleton_substitutions(codemat, site_profile, min_cov_count)
+  singletons <- .qc_singleton_substitutions(codemat, site_profile, min_cov_count,
+                                            window_first = window_first)
 
   out <- data.frame(
     lineage        = parsed$lineage,
@@ -225,6 +243,9 @@ lineage_screen <- function(version = "latest", reference = NULL,
   rownames(out) <- NULL
   ## MalAvi version is only meaningful when the bundled alignment was screened
   mv <- if (is.null(reference)) .malavi_resolve_version(version) else NA_character_
+  ## the reading frame, when it is not 1 (absent means 1, so results at window 1
+  ## stay identical() to version 1.3.4; see lineage_qc())
   .malavi_attach_meta(out, malavi_version = mv, genus = genus,
-                      min_site_coverage = min_site_coverage)
+                      min_site_coverage = min_site_coverage,
+                      window_first = if (window_first != 1L) window_first else NULL)
 }

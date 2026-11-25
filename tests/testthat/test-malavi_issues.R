@@ -115,7 +115,7 @@ test_that("every registry entry has a check, a describe and a title", {
   expect_true(all(vapply(registry, function(i) nzchar(i$title), logical(1))))
 })
 
-## ---- the genus-versus-neighbours check ---------------------------------------
+## ---- the genus-versus-neighbors check ----------------------------------------
 
 ## a hand-made alignment: `base` and three one-substitution relatives form a
 ## cluster; `far` and one relative differ from the cluster at every fourth
@@ -143,17 +143,17 @@ test_that("the genus check finds a lineage planted inside a cluster of another g
   expect_equal(out$n_neighbors_other, 3L)
   expect_equal(out$nearest_mismatches, 1L)
   expect_equal(out$nearest_comparable, 479L)
-  ## the two real Haemoproteus have only one neighbour each: below the minimum
+  ## the two real Haemoproteus have only one neighbor each: below the minimum
   expect_false(any(c("H1", "H2") %in% out$lineage))
 })
 
-test_that("the genus check needs enough neighbours, enough overlap and a known genus", {
+test_that("the genus check needs enough neighbors, enough overlap and a known genus", {
   f <- .genus_fixture(2)
-  ## two neighbours only: not reported
+  ## two neighbors only: not reported
   charmat <- rbind(P1 = f$base, P2 = f$mutate(f$base, 10), WRONG = f$mutate(f$base, 30))
   out <- malaviR:::.malavi_genus_outliers(charmat, c("Plasmodium", "Plasmodium", "Haemoproteus"))
   expect_equal(nrow(out), 0L)
-  ## three neighbours, but the lineage is mostly undetermined: not reported
+  ## three neighbors, but the lineage is mostly undetermined: not reported
   short <- f$mutate(f$base, 30); short[1:200] <- "N"
   charmat <- rbind(P1 = f$base, P2 = f$mutate(f$base, 10), P3 = f$mutate(f$base, 20), WRONG = short)
   out <- malaviR:::.malavi_genus_outliers(charmat, c(rep("Plasmodium", 3), "Haemoproteus"))
@@ -164,7 +164,7 @@ test_that("the genus check needs enough neighbours, enough overlap and a known g
   out <- malaviR:::.malavi_genus_outliers(charmat, c(rep("Plasmodium", 3), "Haemoproteus"))
   expect_equal(out$lineage, "WRONG")
   expect_equal(out$nearest_comparable, 379L)
-  ## an unknown genus neither reports nor counts as a neighbour
+  ## an unknown genus neither reports nor counts as a neighbor
   charmat <- rbind(P1 = f$base, P2 = f$mutate(f$base, 10), P3 = f$mutate(f$base, 20), WRONG = f$mutate(f$base, 30))
   out <- malaviR:::.malavi_genus_outliers(charmat, c(rep("Plasmodium", 3), NA))
   expect_equal(nrow(out), 0L)
@@ -226,4 +226,66 @@ test_that("the lineage-history check reports rows whose names do not resolve", {
   expect_match(issue$describe(affected, list()), "2 rows")
   ## an empty history is no issue
   expect_length(issue$check(list(gls = gls, history = history[0, ])), 0)
+})
+
+test_that("the lineage-history check follows later events and checks label events", {
+  ## The 478 bp edition adds genus_updated and species_updated rows (same name,
+  ## new label), and a name updated in one edition can be merged or removed in a
+  ## later one. Neither may be reported as unresolved when the history is
+  ## consistent, and a label row for a lineage that is gone must be.
+  registry <- malaviR:::.malavi_issue_registry()
+  issue <- registry[[which(vapply(registry, function(i) i$title, character(1)) ==
+                           "Lineage history names that do not resolve")]]
+  gls <- data.frame(LINEAGE_NAME = c("KEEP01", "SURV01"), stringsAsFactors = FALSE)
+  history <- data.frame(
+    LINEAGE_NAME = c("OLD01", "SURV01", "SHORT01", "SHORT01", "KEEP01", "LOST01"),
+    EVENT    = c("sequence_updated", "merged_into", "sequence_updated", "removed",
+                 "genus_updated", "species_updated"),
+    OLD_NAME = c("OLD01", "OLD01", "SHORT01", "SHORT01", "KEEP01", "LOST01"),
+    NEW_NAME = c("OLD01", "SURV01", "SHORT01", "", "KEEP01", "LOST01"),
+    stringsAsFactors = FALSE)
+  affected <- issue$check(list(gls = gls, history = history))
+  ## OLD01 was completed, then merged into SURV01; SHORT01 was completed, then
+  ## removed; KEEP01 changed genus and is present. Only LOST01, relabeled but not
+  ## in the release, is reported.
+  expect_identical(affected, "LOST01 (species_updated)")
+})
+
+test_that("the lineage-history check walks each chain and refuses loops", {
+  registry <- malaviR:::.malavi_issue_registry()
+  issue <- registry[[which(vapply(registry, function(i) i$title, character(1)) ==
+                           "Lineage history names that do not resolve")]]
+  gls <- data.frame(LINEAGE_NAME = c("KEEP01", "FINAL01"), stringsAsFactors = FALSE)
+  check_rows <- function(event, old_name, new_name) {
+    issue$check(list(gls = gls, history = data.frame(
+      EVENT = event, OLD_NAME = old_name, NEW_NAME = new_name,
+      stringsAsFactors = FALSE)))
+  }
+  ## a name renamed to itself, not in the release: it leads nowhere
+  expect_identical(check_rows("renamed", "SELF01", "SELF01"), "SELF01 (renamed)")
+  ## two names renamed into each other: neither leads to the release
+  expect_setequal(check_rows(c("renamed", "renamed"), c("LOOPA01", "LOOPB01"),
+                             c("LOOPB01", "LOOPA01")),
+                  c("LOOPA01 (renamed)", "LOOPB01 (renamed)"))
+  ## a three-name loop that one row leads into is refused for that row too
+  expect_setequal(check_rows(c("renamed", "renamed", "merged_into", "renamed"),
+                             c("INTO01", "LA01", "LB01", "LC01"),
+                             c("LA01", "LB01", "LC01", "LA01")),
+                  c("INTO01 (renamed)", "LA01 (renamed)", "LB01 (merged_into)",
+                    "LC01 (renamed)"))
+  ## a history in which every row resolves reports nothing (not one empty row)
+  expect_identical(check_rows("renamed", "OLDNAME01", "KEEP01"), character(0))
+  ## a chain that ends in the release is fine, however long
+  expect_length(check_rows(c("renamed", "renamed", "merged_into"),
+                           c("A01", "B01", "C01"), c("B01", "C01", "FINAL01")), 0)
+  ## completed, then merged: the completion row still resolves through the merge
+  expect_length(check_rows(c("sequence_updated", "merged_into"),
+                           c("DONE01", "DONE01"), c("DONE01", "FINAL01")), 0)
+  ## completed, then removed: the completion row resolves to the removal
+  expect_length(check_rows(c("sequence_updated", "removed"),
+                           c("DROP01", "DROP01"), c("DROP01", "")), 0)
+  ## completed, then merged into a name that is itself missing: reported
+  expect_identical(check_rows(c("sequence_updated", "merged_into"),
+                              c("DONE02", "DONE02"), c("DONE02", "MISSING01")),
+                   c("DONE02 (sequence_updated)", "DONE02 (merged_into)"))
 })

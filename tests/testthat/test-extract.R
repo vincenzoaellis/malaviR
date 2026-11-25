@@ -87,7 +87,10 @@ test_that("the Lineage History table is always there, with its ten columns", {
                                "OLD_SEQUENCE", "NEW_SEQUENCE", "DATE", "REASON",
                                "SOURCE", "RELEASE"))
   expect_identical(extract_table("lineage_history"), h)
-  expect_true(all(h$EVENT %in% c("sequence_updated", "renamed", "merged_into", "removed")))
+  ## the four events of the 2026-09-25 format, and the two label events of the
+  ## 478 bp edition (a change of genus or species label under the same name)
+  expect_true(all(h$EVENT %in% c("sequence_updated", "renamed", "merged_into", "removed",
+                                 "genus_updated", "species_updated")))
   expect_true("lineage_history" %in% names(extract_table("all")))
 })
 
@@ -100,7 +103,46 @@ test_that("the Genomic Resources table is always there, with its eleven columns"
                                "LENGTH_BP", "DESCRIPTION", "HOST_SPECIES",
                                "REFERENCE_NAME", "DOI", "SOURCE", "NOTES"))
   expect_identical(extract_table("genomic_resources"), g)
+  ## the controlled vocabulary of the MalAvi curation pipeline (cytb_extended: a
+  ## cyt b read longer than the barcode)
   expect_true(all(g$RESOURCE_TYPE %in% c("mitogenome", "mitogenome_partial", "nuclear_genome",
-                                         "apicoplast_genome", "transcriptome", "other")))
+                                         "apicoplast_genome", "transcriptome", "cytb_extended",
+                                         "other")))
   expect_true("genomic_resources" %in% names(extract_table("all")))
+})
+
+test_that("Removed Records and the Table of Lineage Names are absent-safe", {
+  ## Both tables arrive with the 478 bp edition. For a bundle without them a
+  ## single-table call returns an empty table marked absent, and "all" does not
+  ## list them.
+  bundle <- malaviR:::.malavi_load("latest")
+  removed <- extract_table("Removed Records")
+  names_table <- extract_table("Table of Lineage Names")
+  expect_s3_class(removed, "data.frame")
+  expect_s3_class(names_table, "data.frame")
+  expect_identical(extract_table("removed_records"), removed)
+  expect_identical(extract_table("lineage_names"), names_table)
+  if (is.null(bundle$removed_records)) {
+    expect_equal(nrow(removed), 0L)
+    expect_true(isTRUE(attr(removed, "malavi_absent")))
+    expect_false("removed_records" %in% names(extract_table("all")))
+  }
+  if (is.null(bundle$lineage_names)) {
+    expect_equal(nrow(names_table), 0L)
+    expect_identical(names(names_table), c("LINEAGE_NAME", "ALT_NAME", "REFERENCE_NAME"))
+    expect_true(isTRUE(attr(names_table, "malavi_absent")))
+    expect_false("lineage_names" %in% names(extract_table("all")))
+  }
+})
+
+test_that("a bundle that carries the later tables returns its own rows", {
+  ## Checked on a hand-made bundle list, since no bundle carries them yet.
+  present <- data.frame(LINEAGE_NAME = "SGS1", ALT_NAME = "rOT1",
+                        REFERENCE_NAME = "Somebody 2020", stringsAsFactors = FALSE)
+  db <- list(lineage_names = present)
+  expect_identical(malaviR:::.malavi_later_tables_present(db), "lineage_names")
+  filled <- malaviR:::.malavi_fill_later_tables(db)
+  expect_identical(filled$lineage_names, present)
+  expect_true(isTRUE(attr(filled$removed_records, "malavi_absent")))
+  expect_identical(malaviR:::.malavi_later_tables_present(list()), character(0))
 })

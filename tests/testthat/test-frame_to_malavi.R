@@ -1,3 +1,9 @@
+## These tests describe the 479 bp frame (window_first = 1). They call the
+## function with window_first = 1 so that they keep doing so when the bundled
+## release is cut to the 478 bp barcode; the 478 bp case is tested in
+## test-window.R.
+frame_to_malavi <- function(...) malaviR::frame_to_malavi(..., window_first = 1)
+
 ## frame_to_malavi places a primer-trimmed ASV into the 479 bp MalAvi frame.
 ## Built-in shortcuts (haem 2-479, leuc 2-477) and an arbitrary custom window
 ## must all pad the right number of N on each side and reject off-length input.

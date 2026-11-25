@@ -464,8 +464,9 @@
 ## Biostrings/DECIPHER): everything works with base R so the QC functions stay
 ## part of the package core. Not exported.
 ##
-## Throughout, a "reference" is the curated, aligned MalAvi barcode (479 bp by
-## default). Sequences are handled in two parallel representations:
+## Throughout, a "reference" is the curated, aligned MalAvi barcode (479 columns
+## in a bundle without window metadata, 478 when the bundle states window_first =
+## 2; see R/window.R). Sequences are handled in two parallel representations:
 ##   - a character matrix of upper-case bases (rows = sequences, cols = sites)
 ##   - an integer matrix coding a/c/g/t -> 1:4 and everything else (gaps, Ns,
 ##     ambiguity codes) -> 0L, i.e. "uninformative". The integer coding makes
@@ -657,9 +658,36 @@
   )
 }
 
-## Codon position (1, 2, or 3) of a 1-based alignment position, assuming the
-## barcode is in reading frame 1 (translation starts at position 1).
-.qc_codon_position <- function(position) ((position - 1L) %% 3L) + 1L
+## Codon position (1, 2, or 3) of a 1-based alignment position. The reading
+## frame starts at frame column 1 (see R/window.R): with window_first = 1, the
+## default and every bundle before 1.4.0, alignment position 1 is codon position
+## 1; with window_first = 2 (the 478 bp barcode) alignment position 1 is frame
+## column 2, codon position 2.
+.qc_codon_position <- function(position, window_first = 1L) {
+  .malavi_codon_position(position, window_first)
+}
+
+## Refuse a site profile whose codon positions are not those of `window_first`.
+## lineage_qc() takes a prebuilt profile (build_malavi_site_profile()) so that
+## many queries can be screened without rebuilding it; the profile's
+## codon_position column was set by the window it was built with. The check
+## compares that column with the codon positions the resolved window gives for
+## the profile's own positions. A profile without a codon_position column has
+## nothing to disagree with and passes.
+.qc_check_profile_frame <- function(site_profile, window_first) {
+  if (is.null(site_profile$codon_position)) return(invisible(TRUE))
+  positions <- if (is.null(site_profile$position)) seq_len(nrow(site_profile)) else
+    site_profile$position
+  expected <- .malavi_codon_position(positions, window_first)
+  if (!identical(as.integer(site_profile$codon_position), expected)) {
+    stop("The supplied `site_profile` has codon positions for a different reading ",
+         "frame from the one this call uses (window_first = ", window_first, ", the ",
+         .malavi_window_phrase(window_first), "). Build the profile with ",
+         "build_malavi_site_profile() from the same reference and the same ",
+         "`window_first`.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
 
 ## TRUE if a base change is a transition (purine<->purine or pyrimidine<->
 ## pyrimidine); FALSE for a transversion. Non-A/C/G/T inputs give FALSE.
@@ -667,29 +695,48 @@
   paste0(from, to) %in% c("AG", "GA", "CT", "TC")
 }
 
-## Translate an upper-case base vector in frame 1 under a genetic-code table.
-## Any codon containing a gap/N/ambiguity (so not in the table) becomes "X".
-.qc_translate <- function(qchars, code = .qc_genetic_code_4()) {
-  n_codons <- length(qchars) %/% 3L
+## Translate an upper-case base vector in the barcode's reading frame under a
+## genetic-code table. Translation starts at the first column that begins a
+## complete codon (R/window.R): column 1 at window_first = 1, column 3 at
+## window_first = 2, where columns 1 and 2 are the end of a codon whose first base
+## is not in the barcode. Only complete codons are translated; bases left over at
+## either end are not. Any codon containing a gap/N/ambiguity (so not in the
+## table) becomes "X".
+.qc_translate <- function(qchars, code = .qc_genetic_code_4(), window_first = 1L) {
+  first_codon_column <- .malavi_first_full_codon_column(window_first)
+  ## the bases from the first complete codon on (none when the vector is shorter)
+  if (length(qchars) < first_codon_column) return(character(0))
+  in_frame <- qchars[seq.int(first_codon_column, length(qchars))]
+  n_codons <- length(in_frame) %/% 3L
   if (n_codons == 0L) return(character(0))
   idx <- seq_len(n_codons * 3L)
-  codons <- apply(matrix(qchars[idx], nrow = 3L), 2L, paste0, collapse = "")
+  codons <- apply(matrix(in_frame[idx], nrow = 3L), 2L, paste0, collapse = "")
   aa <- unname(code[codons])
   aa[is.na(aa)] <- "X"
   aa
 }
 
 ## Number of stop codons obtained by translating an upper-case base vector in
-## each of the three forward reading frames (frame f starts at position f).
+## each of the three forward reading frames. Frame 1 is the barcode's own reading
+## frame, starting at the first complete codon (column 1 at window_first = 1,
+## column 3 at window_first = 2); frames 2 and 3 are that frame moved by one and by
+## two bases, starting at the first column that falls in them. At window_first = 1
+## frame f therefore starts at column f, as it always has.
 ## Used only to diagnose a query that is the right length but appears to have
 ## been padded on the wrong end, which shifts it out of frame 1. Returns an
 ## integer vector of length 3, named "1", "2", "3".
-.qc_frame_stop_counts <- function(qchars, code = .qc_genetic_code_4()) {
+.qc_frame_stop_counts <- function(qchars, code = .qc_genetic_code_4(),
+                                  window_first = 1L) {
+  first_codon_column <- .malavi_first_full_codon_column(window_first)
   counts <- vapply(1:3, function(frame) {
-    if (length(qchars) < frame + 2L) return(0L)
-    ## drop the leading frame - 1 bases, then translate what remains in frame 1
-    shifted <- qchars[seq.int(frame, length(qchars))]
-    sum(.qc_translate(shifted, code) == "*")
+    ## the first column of this frame: the barcode's own codon start moved by
+    ## frame - 1 bases, brought back into 1..3
+    frame_start <- ((first_codon_column - 1L + frame - 1L) %% 3L) + 1L
+    if (length(qchars) < frame_start + 2L) return(0L)
+    ## drop the bases before the frame's first column, then translate what
+    ## remains starting at its first base
+    shifted <- qchars[seq.int(frame_start, length(qchars))]
+    sum(.qc_translate(shifted, code, window_first = 1L) == "*")
   }, integer(1))
   names(counts) <- as.character(1:3)
   counts
@@ -698,7 +745,8 @@
 ## Per-site base profile of a reference alignment, given its character matrix.
 ## Smoothed frequencies use a pseudocount. Returns a data.frame with one row per
 ## alignment position (see build_malavi_site_profile() for the column meanings).
-.qc_site_profile <- function(charmat, pseudocount = 0.01) {
+## `window_first` only sets the codon_position column (see R/window.R).
+.qc_site_profile <- function(charmat, pseudocount = 0.01, window_first = 1L) {
   codemat <- .qc_code_matrix(charmat)
   L <- ncol(codemat)
   bases <- c("A", "C", "G", "T")
@@ -728,7 +776,7 @@
 
   data.frame(
     position          = seq_len(L),
-    codon_position    = .qc_codon_position(seq_len(L)),
+    codon_position    = .qc_codon_position(seq_len(L), window_first),
     n_seqs            = n_nonmissing,
     count_A           = counts[, "A"], count_C = counts[, "C"],
     count_G           = counts[, "G"], count_T = counts[, "T"],
@@ -784,9 +832,12 @@
 ## Annotate the differences between a query and its nearest reference sequence
 ## (both upper-case base vectors). Only positions where both carry an
 ## unambiguous base are considered, so gaps in a partial reference do not appear
-## as spurious mutations. Returns a per-mutation data.frame.
+## as spurious mutations. Returns a per-mutation data.frame. Codons follow the
+## barcode's reading frame for `window_first` (R/window.R); a codon that runs off
+## either end of the alignment carries NA for its missing bases and translates
+## as "X".
 .qc_annotate_mutations <- function(qchars, rchars, profile,
-                                   code = .qc_genetic_code_4()) {
+                                   code = .qc_genetic_code_4(), window_first = 1L) {
   empty <- data.frame(
     position = integer(0), nearest_base = character(0), query_base = character(0),
     codon_position = integer(0), site_entropy = numeric(0),
@@ -803,9 +854,11 @@
   if (length(diff_positions) == 0L) return(empty)
 
   rows <- lapply(diff_positions, function(pos) {
-    ## the codon (frame 1) containing this position
-    codon_start <- pos - ((pos - 1L) %% 3L)
-    codon_idx <- codon_start:(codon_start + 2L)
+    ## the codon containing this position, in the barcode's reading frame. A
+    ## column outside the alignment comes back NA, so its base reads as "NA" in
+    ## the codon string (as the unfinished last codon always has) and the codon
+    ## translates as "X".
+    codon_idx <- .malavi_codon_columns(pos, window_first, length(qchars))
     nearest_codon <- paste0(rchars[codon_idx], collapse = "")
     query_codon   <- paste0(qchars[codon_idx], collapse = "")
     nearest_aa <- unname(code[nearest_codon]); if (is.na(nearest_aa)) nearest_aa <- "X"
@@ -820,12 +873,13 @@
     if (!query_observed)                bits <- c(bits, "query_base_never_observed_at_site")
     if (query_aa == "*")                bits <- c(bits, "stop_codon")
     if (query_aa != nearest_aa)         bits <- c(bits, "nonsynonymous_change")
-    if (.qc_codon_position(pos) == 2L)  bits <- c(bits, "second_codon_position_change")
+    if (.qc_codon_position(pos, window_first) == 2L)
+      bits <- c(bits, "second_codon_position_change")
     if (!is_trans)                      bits <- c(bits, "transversion")
 
     data.frame(
       position = pos, nearest_base = rchars[pos], query_base = qchars[pos],
-      codon_position = .qc_codon_position(pos),
+      codon_position = .qc_codon_position(pos, window_first),
       site_entropy = profile$entropy[pos], site_invariant = profile$invariant[pos],
       query_base_observed_at_site = query_observed,
       transition = is_trans, transversion = !is_trans,
@@ -875,10 +929,12 @@
 }
 
 ## Assemble the full settings list the QC core uses from the two user-facing
-## knobs plus the fixed internal weights.
-.lineage_qc_settings <- function(expected_length = 479, rare_base_frequency = 0.01) {
+## knobs, the barcode window (R/window.R), and the fixed internal weights.
+.lineage_qc_settings <- function(expected_length = 479, rare_base_frequency = 0.01,
+                                 window_first = 1L) {
   c(list(expected_length = expected_length,
-         rare_base_frequency = rare_base_frequency),
+         rare_base_frequency = rare_base_frequency,
+         window_first = window_first),
     .lineage_qc_weights())
 }
 
@@ -925,8 +981,13 @@
 ## columns do not masquerade as singleton substitutions. Operates on the coded
 ## matrix (.qc_code_matrix) and the site profile (.qc_site_profile). Returns a
 ## data.frame with one row per sequence, aligned with the rows of `codemat`.
+## Codons follow the barcode's reading frame for `window_first` (R/window.R). A
+## singleton in a codon that is not complete in the alignment (the unfinished last
+## codon, and at window_first = 2 the first two columns, whose codon lost its
+## first base to the cut) is counted but left unclassified.
 .qc_singleton_substitutions <- function(codemat, site_profile, min_cov_count,
-                                      code = .qc_genetic_code_4()) {
+                                      code = .qc_genetic_code_4(),
+                                      window_first = 1L) {
   n_seq <- nrow(codemat)
   L     <- ncol(codemat)
   bases <- c("A", "C", "G", "T")
@@ -948,7 +1009,9 @@
       n_subst[i] <- n_subst[i] + 1L
 
       ## classify against the consensus codon with the singleton base swapped in
-      cs <- j - ((j - 1L) %% 3L)                # codon start (frame 1)
+      ## codon start in the barcode's reading frame
+      cs <- j - (.qc_codon_position(j, window_first) - 1L)
+      if (cs < 1L) next                         # codon cut at the start -> unclassified
       if (cs + 2L > L) next                     # incomplete trailing codon -> unclassified
       cons <- major[cs:(cs + 2L)]
       if (anyNA(cons)) next                     # consensus codon undefined -> unclassified
@@ -1102,7 +1165,7 @@
 ## and a one-primer read is shorter still; none of them could be screened at all.
 ##
 ## Registration slides the query and scores it against the reference consensus, which is
-## what the malavi_rebuild screen does. It refuses rather than guessing: a query that does
+## what the MalAvi curation pipeline's screen does. It refuses rather than guessing: a query that does
 ## not land clearly better than random is not silently placed somewhere arbitrary.
 .qc_register <- function(qcode, refcode, max_rate = 0.35, min_comparable = 30L) {
   L <- ncol(refcode)

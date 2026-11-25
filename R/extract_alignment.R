@@ -12,6 +12,11 @@
 #' species name appended after the lineage code (e.g.
 #' \code{"H_COLL2_Haemoproteus_pallidus"}).
 #'
+#' Releases up to 2026-09-15 have 479 columns, the whole barcode frame. A release
+#' cut to the 478 bp barcode has 478 columns, numbered 1-478, starting at frame
+#' column 2; \code{\link{malavi_window}} says which the bundled release is and
+#' where its reading frame starts.
+#'
 #' The alignment is a \strong{matrix} \code{DNAbin} (sequences in rows, alignment
 #' columns in columns), not a list of sequences. So use \code{nrow()} and
 #' \code{rownames()} to count and name the sequences: \code{length()} returns the

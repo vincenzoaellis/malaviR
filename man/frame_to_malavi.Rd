@@ -11,7 +11,8 @@ frame_to_malavi(
   frame_end = NULL,
   reference_length = 479L,
   on_off_length = c("set_na", "error", "keep"),
-  pad_char = "N"
+  pad_char = "N",
+  window_first = NULL
 )
 }
 \arguments{
@@ -27,8 +28,13 @@ frame, of the first and last template base the primers leave intact (i.e.
 the sub-window the clean ASV occupies). Required when \code{primer} is
 \code{NULL}.}
 
-\item{reference_length}{Length of the MalAvi reference frame (default 479 for
-the bundled data).}
+\item{reference_length}{Length of the MalAvi reference frame (default 479).
+With \code{window_first = 2} it must be 479, since the 478 bp barcode is
+frame columns 2-479. With \code{window_first = 1} it may not be 478: that
+would give frame columns 1-478, which \code{\link{lineage_qc}} and
+\code{\link{lineage_screen}} read by width as the 478 bp barcode (frame
+columns 2-479), one base out of frame. Use \code{window_first = 2} for a
+478 bp result.}
 
 \item{on_off_length}{How to handle ASVs that are not the expected clean
 length: \code{"set_na"} (default) returns \code{NA} for them (so the caller
@@ -39,17 +45,23 @@ sequence, upper-cased and stripped of whitespace but not padded. An
 this is set to: a missing sequence is missing rather than off-length.}
 
 \item{pad_char}{Single character used for padding (default \code{"N"}).}
+
+\item{window_first}{The first frame column of the barcode the result should
+line up with: 1 (the whole 479 bp frame) or 2 (the 478 bp barcode).
+\code{NULL} (the default) takes it from the newest bundled release.}
 }
 \value{
 A character vector the same length as \code{seqs}: each clean ASV
-  padded to \code{reference_length} bp, off-length ASVs handled per
+  padded to \code{reference_length} bp and then cut to start at frame column
+  \code{window_first} (479 bp or 478 bp), off-length ASVs handled per
   \code{on_off_length}. Off-length ASVs trigger a warning (or error) giving
   their count and the expected clean length.
 }
 \description{
 Pads fully primer-trimmed amplicon sequence variants (ASVs) into the MalAvi
-reference frame (479 bp for the bundled data) expected by
-\code{\link{lineage_qc}}. The MalAvi cyt \emph{b}
+barcode expected by \code{\link{lineage_qc}}: the 479 bp frame for a release
+that contains the whole frame, the 478 bp barcode (frame columns 2-479) for a
+release cut to it (see \code{\link{malavi_window}}). The MalAvi cyt \emph{b}
 barcode frame is the same length for all haemosporidian genera, but different
 primer pairs bracket different sub-windows of it, so a clean primer-trimmed
 ASV is \strong{not} the same length for every assay. This function is
@@ -57,8 +69,9 @@ parameterized by the sub-window the primers cover, so it works for any MalAvi
 cyt \emph{b} primer set, not just the two built in.
 }
 \details{
-The covered window is given as 1-based inclusive positions in the reference
-frame (\code{frame_start}, \code{frame_end}); everything outside it falls
+The covered window is given as 1-based inclusive positions in the 479 bp
+reference frame (\code{frame_start}, \code{frame_end}), the numbering of the
+primer-frame reference, whatever the release; everything outside it falls
 under a primer footprint and is padded with \code{pad_char} (\code{"N"} by
 default), which \code{lineage_qc()} treats as missing.
 Bases under the primer footprint come from the primer, not the template, and
@@ -77,6 +90,13 @@ Two primer sets are built in as shortcuts (supply \code{primer = }):
     (clean ASV 476 bp); the leuc reverse primer binds two bases further into
     the barcode, so pad 1 \code{N} left and 2 \code{N} right.}
 }
+When the release is cut to the 478 bp barcode (\code{window_first = 2}), the
+padded sequence is returned without frame column 1, so it is 478 bp and lines
+up with the bundled alignment: a \code{"haem"} ASV then needs no padding at
+all, and a \code{"leuc"} ASV gets only the two \code{N}s on the right. A
+primer window that includes frame column 1 loses that base, which is not part
+of the barcode, with a warning.
+
 For any other primer set, leave \code{primer = NULL} and pass the window
 explicitly with \code{frame_start} / \code{frame_end}. The window must be
 determined from the primers' actual binding positions (in-silico PCR against
@@ -95,17 +115,22 @@ spurious stop codons in the codon-aware QC.
 ## built-in haem assay (clean ASV 478 bp) -> 479 bp frame: 1 N on the left,
 ## none on the right (covers frame positions 2-479)
 haem_asv <- paste(rep("A", 478), collapse = "")
-framed_h <- frame_to_malavi(haem_asv, primer = "haem")
+framed_h <- frame_to_malavi(haem_asv, primer = "haem", window_first = 1)
 nchar(framed_h)          # 479
 substr(framed_h, 1, 3)   # "NAA": the single left-pad N, then template
 
 ## built-in leuc assay (clean ASV 476 bp) -> 479 bp frame: 1 N left, 2 N right
 leuc_asv <- paste(rep("A", 476), collapse = "")
-framed <- frame_to_malavi(leuc_asv, primer = "leuc")
+framed <- frame_to_malavi(leuc_asv, primer = "leuc", window_first = 1)
 nchar(framed)            # 479
 substr(framed, 478, 479) # "NN": the two right-pad Ns
 
-## an arbitrary primer set covering frame positions 24-479 (clean ASV 456 bp)
+## the same leuc ASV lined up with the 478 bp barcode: only the two right Ns
+framed_478 <- frame_to_malavi(leuc_asv, primer = "leuc", window_first = 2)
+nchar(framed_478)        # 478
+
+## an arbitrary primer set covering frame positions 24-479 (clean ASV 456 bp),
+## lined up with the bundled release
 asv456 <- paste(rep("C", 456), collapse = "")
 frame_to_malavi(asv456, frame_start = 24, frame_end = 479)
 }

@@ -72,8 +72,8 @@ matched -- allowing for Latin gender agreement -- first within the same genus
 genus transfers, within the host's
 MalAvi family (or, if that family name is not used by clootl, within its
 order), accepting the match only when it points to a single eBird species.
-The same-genus step is tried first because a fixed genus is the strongest
-identity signal and is not misled by a mislabeled MalAvi family; the
+The same-genus step is tried first because an unchanged genus is the most reliable
+evidence that two names refer to the same species and is not affected by a mislabeled MalAvi family; the
 family/order constraint then
 guards against epithet collisions between unrelated birds. That constraint is
 only as good as MalAvi's family label, which is the least maintained field in

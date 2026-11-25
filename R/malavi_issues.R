@@ -90,10 +90,20 @@
     list(
       title = "Lineage history names that do not resolve",
       ## A history row promises a mapping: after a rename or a merge the NEW_NAME
-      ## is a lineage in the release and the OLD_NAME is not; after a removal the
-      ## OLD_NAME is gone; after a sequence update the name is still there. A row
+      ## leads to a lineage in the release and the OLD_NAME is not one; after a
+      ## removal the OLD_NAME is gone; after a sequence update, or a change of the
+      ## genus or species label, the name leads to a lineage in the release. A row
       ## that breaks its promise would send a reader of an old analysis to a name
       ## that does not exist.
+      ##
+      ## "Leads to" rather than "is": a name can be updated in one edition and
+      ## merged or removed in a later one, and then its earlier row is still
+      ## correct. Each name is therefore walked forward through the rename, merge
+      ## and removal rows (.malavi_history_walk(), the walk lineage_history_map()
+      ## uses), with a record of the names already visited. The walk must end in
+      ## a lineage of the release or in a removal row; a walk that comes back to a
+      ## name it has visited (a row that renames a name to itself, or two names
+      ## renamed into each other) does not resolve.
       check = function(ctx) {
         h <- ctx$history
         if (is.null(h) || nrow(h) == 0) return(character(0))
@@ -101,9 +111,43 @@
         moves   <- h$EVENT %in% c("renamed", "merged_into")
         gone    <- h$EVENT == "removed"
         updated <- h$EVENT == "sequence_updated"
-        bad <- (moves & (!h$NEW_NAME %in% known | h$OLD_NAME %in% known)) |
+        ## a change of genus or species label: the lineage keeps its name
+        relabeled <- h$EVENT %in% c("genus_updated", "species_updated")
+        ## the name such a row is filed under (OLD_NAME if the table has no
+        ## LINEAGE_NAME column)
+        label_name <- if (is.null(h$LINEAGE_NAME)) h$OLD_NAME else h$LINEAGE_NAME
+        ## the rows that move a name further, for the walk
+        moving <- h[moves | gone, c("EVENT", "OLD_NAME", "NEW_NAME"), drop = FALSE]
+        ## TRUE when walking forward from `name` ends at a lineage of the release
+        ## or at a removal, without coming back to a name already visited.
+        ## `visited` seeds the record of visited names (a row's own OLD_NAME, when
+        ## the walk starts from its NEW_NAME).
+        leads_to_release <- function(name, visited = character(0)) {
+          walk <- .malavi_history_walk(name, moving, seen = visited)
+          walk$outcome == "removed" ||
+            (walk$outcome == "stopped" && walk$end %in% known)
+        }
+        ## a rename or merge row: its OLD_NAME must be gone, and its NEW_NAME
+        ## must lead to the release without returning to the OLD_NAME
+        move_resolves <- vapply(seq_len(nrow(h)), function(i) {
+          !moves[i] || leads_to_release(h$NEW_NAME[i], visited = h$OLD_NAME[i])
+        }, logical(1))
+        ## a sequence update: its NEW_NAME must lead to the release
+        update_resolves <- vapply(seq_len(nrow(h)), function(i) {
+          !updated[i] || leads_to_release(h$NEW_NAME[i])
+        }, logical(1))
+        ## a label change: the lineage it is filed under must lead to the release
+        label_resolves <- vapply(seq_len(nrow(h)), function(i) {
+          !relabeled[i] || leads_to_release(label_name[i])
+        }, logical(1))
+        bad <- (moves & (!move_resolves | h$OLD_NAME %in% known)) |
                (gone & h$OLD_NAME %in% known) |
-               (updated & !h$NEW_NAME %in% known)
+               (updated & !update_resolves) |
+               (relabeled & !label_resolves)
+        ## nothing to report: return no lineages. (paste0() on zero-length vectors
+        ## with constant pieces returns " ()", a one-element result, so a history
+        ## in which every row resolved used to be reported as one bad row.)
+        if (!any(bad)) return(character(0))
         paste0(h$OLD_NAME[bad], " (", h$EVENT[bad], ")")
       },
       describe = function(affected, ctx) {
@@ -111,8 +155,8 @@
           length(affected), " row", if (length(affected) == 1) "" else "s",
           " of the Lineage History table name", if (length(affected) == 1) "s" else "",
           " a lineage that does not resolve in this release (a renamed or merged ",
-          "name still present, a removed name still present, or a target name ",
-          "absent): ", paste(sort(affected), collapse = ", "))
+          "name still present, a removed name still present, a target name ",
+          "absent, or a chain of names that leads back to itself): ", paste(sort(affected), collapse = ", "))
       }
     ),
 
@@ -198,8 +242,8 @@
         out$lineage
       },
       describe = function(affected, ctx) {
-        ## The short form (Vincenzo, 2026-09-17): the count, the rule once, and
-        ## the names. The per-lineage detail -- neighbour counts, the nearest
+        ## The short form: the count, the rule once, and
+        ## the names. The per-lineage detail -- neighbor counts, the nearest
         ## sequence and its distance -- is in the table the check computes
         ## (.malavi_genus_outliers_ctx), not in the sentence, because the
         ## sentence is what the website's known-issues card shows and thirty
@@ -220,7 +264,7 @@
   )
 }
 
-## ---- the genus-versus-neighbours check -------------------------------------
+## ---- the genus-versus-neighbors check --------------------------------------
 ##
 ## A lineage's GENUS_NAME is typed in by hand; its sequence is not. When every
 ## sequence within a few substitutions of a lineage carries a different genus,
@@ -233,18 +277,18 @@
 ## INSIDE a cluster of another genus is reported:
 
 ## a lineage must have at least this many determined (A/C/G/T) positions, and a
-## neighbour must share at least this many with it, before the comparison counts.
+## neighbor must share at least this many with it, before the comparison counts.
 ## Same value and reasoning as MIN_INFORMATIVE_FOR_IDENTITY elsewhere in the
-## rebuild: MalAvi's own standard for calling two sequences the same lineage.
+## MalAvi curation pipeline: MalAvi's own standard for calling two sequences the same lineage.
 .MALAVI_GENUS_MIN_COMPARABLE <- 300L
-## a neighbour is a sequence within this many mismatches over the comparable
+## a neighbor is a sequence within this many mismatches over the comparable
 ## positions (pairwise deletion). Five is ~1 % of the barcode; genera differ by
 ## an order of magnitude more.
 .MALAVI_GENUS_MAX_MISMATCH <- 5L
-## at least this many neighbours, and at least this share of them of one genus
-## other than the lineage's own. Three stops a single mislabelled neighbour
-## from indicting a correctly labelled lineage; the share tolerates a couple of
-## other mislabelled lineages in the same cluster.
+## at least this many neighbors, and at least this share of them of one genus
+## other than the lineage's own. Three stops a single mislabeled neighbor
+## from indicting a correctly labeled lineage; the share tolerates a couple of
+## other mislabeled lineages in the same cluster.
 .MALAVI_GENUS_MIN_NEIGHBORS <- 3L
 .MALAVI_GENUS_MIN_SHARE <- 0.75
 
@@ -306,7 +350,7 @@
     tab <- sort(table(genus[close]), decreasing = TRUE)
     top <- names(tab)[1]
     if (top == genus[i] || tab[[1]] < min_share * length(close)) next
-    ## the nearest neighbour: lowest mismatch rate, then most comparable
+    ## the nearest neighbor: lowest mismatch rate, then most comparable
     ord <- order(mismatch[i, close] / comparable[i, close], -comparable[i, close])
     j <- close[ord[1]]
     rows[[length(rows) + 1L]] <- data.frame(

@@ -39,3 +39,9 @@ data-raw/LINEAGE_QC_LENGTH_GATE.md
 data-raw/TAXONOMY_CROSSWALK_GAPS.md
 data-raw/chimera_leave_one_out.R
 data-raw/chimera_leave_one_out_results.txt
+hs_err_pid*.log
+
+# Local-only change notes for release 1.2.0. Removed from the index on
+# 2026-11-25 (the file stays on disk); data-raw/ is already excluded from the
+# built package by ^data-raw$ in .Rbuildignore.
+data-raw/CHANGES_1.2.0.md

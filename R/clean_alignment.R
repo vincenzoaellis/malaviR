@@ -1,6 +1,6 @@
 #' Identify and collapse repeated haplotypes in a MalAvi alignment
 #'
-#' Shorter MalAvi lineages (i.e., < 479 bp) sometimes match perfectly to longer
+#' Shorter MalAvi lineages (partial barcodes) sometimes match perfectly to longer
 #' sequences that have different lineage names ("synonymies"), and it has been
 #' pointed out in the literature that this inflates estimates of parasite
 #' diversity (Tamayo-Quintero et al. 2025). This function finds groups of

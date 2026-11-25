@@ -9,7 +9,8 @@ lineage_screen(
   reference = NULL,
   genus = c("all", "Plasmodium", "Haemoproteus", "Leucocytozoon"),
   min_site_coverage = 0.5,
-  studies = TRUE
+  studies = TRUE,
+  window_first = NULL
 )
 }
 \arguments{
@@ -35,6 +36,16 @@ substitutions.}
 
 \item{studies}{If \code{TRUE} (default), join study counts from
 \code{\link{lineage_studies}} by lineage name.}
+
+\item{window_first}{The first frame column in the alignment: 1 (a 479-column
+alignment) or 2 (a 478-column alignment that starts at frame column 2).
+\code{NULL} (the default) takes it from the bundled release, as described
+under \emph{Reading frame} in \code{\link{lineage_qc}}. The window is
+recorded on the result as \code{window_first} in
+\code{attr(x, "malavi_meta")} only when it is not 1. A result whose
+\code{malavi_meta} attribute, or its \code{window_first} element, is
+missing is read as window 1. Such a result can come from operations that
+drop attributes, such as \code{dplyr} verbs or \code{rbind}.}
 }
 \value{
 A \code{data.frame}, one row per sequence in the alignment, with
@@ -65,16 +76,21 @@ A \code{data.frame}, one row per sequence in the alignment, with
 per-lineage table that pairs how many studies report a lineage
 (\code{\link{lineage_studies}}) with how many \emph{singleton} substitutions the
 lineage carries in its cytochrome \emph{b} sequence. A singleton substitution is
-a base the lineage \strong{alone} carries at a well-covered alignment site: the
-signature of a sequencing error, since a real variant is shared by more than
-one lineage. Each singleton substitution is classified, against the consensus
-codon (frame 1, genetic code 4) with the singleton base swapped in, as
-synonymous, non-synonymous, or stop-creating.
+a base the lineage \strong{alone} carries at a well-covered alignment site. Such
+a base may indicate a sequencing error, since a real variant is usually shared by more than
+one lineage, although a singleton can also be a real variant. Every lineage that
+differs from all others by a base it alone carries has a singleton, so a
+singleton is not by itself evidence of error. Each singleton substitution is classified, against the consensus
+codon (the barcode's reading frame, genetic code 4) with the singleton base
+swapped in, as synonymous, non-synonymous, or stop-creating. A singleton in a
+codon that is not complete in the alignment (the unfinished last codon, and in
+a release cut to the 478 bp barcode the first two positions, whose codon lost
+its first base) is counted but not classified; see \code{\link{malavi_window}}.
 }
 \details{
-This makes the database-wide version of Staffan Bensch's observation
-straightforward: lineages reported by a single study that also carry several
-singleton non-synonymous changes are the strongest sequencing-error candidates.
+This allows Staffan Bensch's observation to be examined across the whole
+database: lineages reported by a single study that also carry several
+singleton non-synonymous changes are the most likely to contain sequencing errors.
 For example, filter to \code{in_hosts_table & n_studies == 1} and compare
 \code{n_singleton_nonsynonymous} against well-replicated lineages.
 }
@@ -104,7 +120,7 @@ lineage_screen(genus = "Plasmodium") \%>\%
 aln <- extract_alignment(genus = "Plasmodium")
 rownames(aln) <- clean_names(rownames(aln))
 d <- dist.dna(aln, model = "raw", pairwise.deletion = TRUE, as.matrix = TRUE)
-near_sgs1 <- names(which(d["SGS1", ] <= 3 / 479))
+near_sgs1 <- names(which(d["SGS1", ] <= 3 / ncol(aln)))
 
 lineage_screen() \%>\%
   filter(in_hosts_table, lineage \%in\% near_sgs1) \%>\%

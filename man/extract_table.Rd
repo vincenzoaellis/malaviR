@@ -8,7 +8,8 @@ extract_table(table = "Hosts and Sites Table", version = "latest")
 }
 \arguments{
 \item{table}{Name of the table to return (see Details), or \code{"all"} to
-return a named list of all six tables. Defaults to \code{"Hosts and Sites Table"}.}
+return a named list of the seven tables plus any of the two further tables
+the release carries. Defaults to \code{"Hosts and Sites Table"}.}
 
 \item{version}{MalAvi release to read, as a date string (e.g.
 \code{"2026-03-23"}) or \code{"latest"} (default).}
@@ -23,7 +24,7 @@ the package. MalAvi is no longer downloaded from the web; the tables come from
 the release shipped with \code{malaviR} (see \code{\link{malavi_version}}).
 }
 \details{
-The bundled release provides six tables:
+The bundled release provides seven tables:
 \describe{
   \item{\code{"Hosts and Sites Table"}}{host records, sites, and references (\code{hosts_and_sites}).}
   \item{\code{"Grand Lineage Summary"}}{per-lineage summary, including the sequence (\code{grand_lineage_summary}).}
@@ -36,7 +37,27 @@ The bundled release provides six tables:
     predates it the table is returned empty, with its ten columns, so code
     written against it runs on every release. See
     \code{\link{lineage_history_map}} to follow old names forward.}
+  \item{\code{"Genomic Resources"}}{genomes, transcriptomes and other large
+    sequence records linked to a cyt b lineage: what kind, where deposited, how
+    long, from which host and study (\code{genomic_resources}). Added to the
+    release format on 2026-09-25 and first filled on 2026-10-14; for a bundled
+    release that predates it the table is returned empty, with its eleven
+    columns.}
 }
+Two more tables are read when the bundled release carries them:
+\describe{
+  \item{\code{"Removed Records"}}{lineages removed from the database and the
+    records that cited them (\code{removed_records}). A Lineage History
+    \code{removed} row points to it. For a bundled release without the table
+    it is returned with no rows and no columns.}
+  \item{\code{"Table of Lineage Names"}}{other names a lineage has been
+    published under, with the reference (\code{lineage_names}). For a bundled
+    release without the table it is returned with no rows and the columns
+    \code{LINEAGE_NAME}, \code{ALT_NAME} and \code{REFERENCE_NAME}.}
+}
+An empty table returned for a release that does not carry it has the
+attribute \code{"malavi_absent"} set to \code{TRUE}. \code{table = "all"}
+includes these two tables only when the release carries them.
 Either the descriptive name above or its short \code{snake_case} key may be
 supplied.
 

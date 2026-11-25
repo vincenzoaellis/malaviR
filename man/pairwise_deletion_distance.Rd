@@ -13,7 +13,8 @@ pairwise_deletion_distance(
 }
 \arguments{
 \item{query}{A single aligned sequence (character scalar), the same length as
-the reference alignment (479 bp for the bundled MalAvi data). Case and
+the reference alignment (the width of the bundled alignment, see
+\code{\link{malavi_window}}). Case and
 whitespace are normalized; ambiguity codes and gaps are treated as missing.}
 
 \item{reference}{A \code{DNAbin} alignment, a named character vector of
@@ -62,7 +63,7 @@ References are ranked in three tiers, and within each tier by \strong{descending
   \item references sharing less than that, again by rate.
 }
 
-Each tier answers a way the naive ordering misleads. Ranking on the raw mismatch
+Each tier corrects one way in which ordering by the raw mismatch count alone would mislead. Ranking on the raw mismatch
 \emph{count} lets a barely-overlapping reference win by having less to disagree
 over, so the rate is used instead. A reference sharing no determined position with
 the query also has \code{distance == 0} under pairwise deletion, so an exact match

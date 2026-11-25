@@ -17,6 +17,9 @@
 #'   \code{"sequence_updated"}) and \code{trail} (the events walked, as one
 #'   string, empty when unchanged). A name that is neither in the history nor in
 #'   the release's Grand Lineage Summary is reported \code{status = "unknown"}.
+#'   A change of a lineage's genus or species label (history events
+#'   \code{genus_updated} and \code{species_updated}) does not change its name,
+#'   so it does not change the result here; read those rows from the table.
 #' @examples
 #' lineage_history_map(c("SGS1", "STRALU01"))
 #' @export
@@ -30,21 +33,17 @@ lineage_history_map <- function(names, version = "latest") {
   updated <- unique(history$LINEAGE_NAME[history$EVENT == "sequence_updated"])
 
   one <- function(name) {
-    here  <- name
-    trail <- character(0)
-    seen  <- character(0)
-    final_event <- NA_character_
-    while (here %in% moving$OLD_NAME && !here %in% seen) {
-      seen <- c(seen, here)
-      row  <- moving[match(here, moving$OLD_NAME), ]
-      trail <- c(trail, paste(here, row$EVENT, row$NEW_NAME))
-      final_event <- row$EVENT
-      if (row$EVENT == "removed") {
-        return(list(current = NA_character_, status = "removed",
-                    trail = paste(trail, collapse = "; ")))
-      }
-      here <- row$NEW_NAME
+    ## follow the name through the rename/merge/removal rows (see
+    ## .malavi_history_walk() below; malavi_issues() uses the same walk)
+    walk  <- .malavi_history_walk(name, moving)
+    trail <- walk$trail
+    final_event <- walk$final_event
+    if (walk$outcome == "removed") {
+      return(list(current = NA_character_, status = "removed",
+                  trail = paste(trail, collapse = "; ")))
     }
+    ## the name the walk stopped at (on a cycle, the name it came back to)
+    here <- walk$end
     status <- if (!is.na(final_event)) {
       if (final_event == "merged_into") "merged" else "renamed"
     } else if (here %in% updated) {
@@ -66,4 +65,48 @@ lineage_history_map <- function(names, version = "latest") {
     trail   = vapply(rows, function(r) r$trail, character(1)),
     stringsAsFactors = FALSE)
   .malavi_attach_meta(out, malavi_version = .malavi_resolve_version(version))
+}
+
+## Walk one lineage name forward through the Lineage History rows that move a
+## name (renamed, merged_into, removed). `moving` holds those rows, with columns
+## EVENT, OLD_NAME and NEW_NAME; when a name has more than one such row the first
+## is followed. `seen` lists names already visited, so a caller that starts the
+## walk part-way along a chain (from a row's NEW_NAME) can put the row's OLD_NAME
+## there and have a row that points back at itself detected.
+##
+## Returns a list:
+##   end          the name the walk stopped at (NA after a removal);
+##   outcome      "stopped" (a name with no further moving row), "removed" (the
+##                chain ends in a removal row) or "cycle" (the walk came back to
+##                a name already visited: a self-reference or a loop);
+##   trail        the steps taken, one "OLD EVENT NEW" string each;
+##   final_event  the EVENT of the last row followed (NA if none).
+## Used by lineage_history_map() and by the malavi_issues() check that history
+## names resolve.
+.malavi_history_walk <- function(start, moving, seen = character(0)) {
+  here  <- start
+  trail <- character(0)
+  final_event <- NA_character_
+  repeat {
+    ## a name visited before: the chain loops (or points at itself)
+    if (here %in% seen) {
+      return(list(end = here, outcome = "cycle", trail = trail,
+                  final_event = final_event))
+    }
+    ## no row moves this name any further: the walk ends here
+    if (!here %in% moving$OLD_NAME) {
+      return(list(end = here, outcome = "stopped", trail = trail,
+                  final_event = final_event))
+    }
+    seen  <- c(seen, here)
+    row   <- moving[match(here, moving$OLD_NAME), ]
+    trail <- c(trail, paste(here, row$EVENT, row$NEW_NAME))
+    final_event <- row$EVENT
+    ## a removal ends the chain: the name no longer leads to a lineage
+    if (row$EVENT == "removed") {
+      return(list(end = NA_character_, outcome = "removed", trail = trail,
+                  final_event = final_event))
+    }
+    here <- row$NEW_NAME
+  }
 }

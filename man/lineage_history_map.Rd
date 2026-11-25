@@ -20,6 +20,9 @@ A \code{data.frame} with one row per input name: \code{name} (as
   \code{"sequence_updated"}) and \code{trail} (the events walked, as one
   string, empty when unchanged). A name that is neither in the history nor in
   the release's Grand Lineage Summary is reported \code{status = "unknown"}.
+  A change of a lineage's genus or species label (history events
+  \code{genus_updated} and \code{species_updated}) does not change its name,
+  so it does not change the result here; read those rows from the table.
 }
 \description{
 MalAvi lineage names are cited in hundreds of papers. Since 2026-09-25 every

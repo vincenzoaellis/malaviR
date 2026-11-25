@@ -44,7 +44,8 @@
 #' Always read \code{distance} together with \code{n_comparable}.
 #'
 #' @param query A single aligned sequence (character scalar), the same length as
-#'   the reference alignment (479 bp for the bundled MalAvi data). Case and
+#'   the reference alignment (the width of the bundled alignment, see
+#'   \code{\link{malavi_window}}). Case and
 #'   whitespace are normalized; ambiguity codes and gaps are treated as missing.
 #' @param reference A \code{DNAbin} alignment, a named character vector of
 #'   equal-length aligned sequences, or \code{NULL} (default) to compare against

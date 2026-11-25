@@ -9,13 +9,14 @@ lineage_qc(
   reference = NULL,
   site_profile = NULL,
   version = "latest",
-  expected_length = 479,
+  expected_length = NULL,
   rare_base_frequency = 0.01,
   allow_ambiguity = FALSE,
   chimera_check = TRUE,
   pseudocount = 0.01,
   details = FALSE,
-  genetic_code = 4
+  genetic_code = 4,
+  window_first = NULL
 )
 }
 \arguments{
@@ -33,8 +34,12 @@ bundled MalAvi alignment for \code{version}.}
 \item{version}{MalAvi release to use when \code{reference} is \code{NULL}; a
 date string or \code{"latest"} (default).}
 
-\item{expected_length}{Expected barcode length in bp (479 for MalAvi). A query
-of a different length is reported as \code{invalid_sequence}.}
+\item{expected_length}{Expected barcode length in bp. \code{NULL} (the
+default) means the width of the window in use: 479 for a release with the
+whole frame, 478 for a release cut to the 478 bp barcode (see
+\code{\link{malavi_window}}). A query of a different length is flagged
+\code{wrong_length_*}; one that is shorter than the reference is placed into
+it, and one that still does not fit is reported as \code{invalid_sequence}.}
 
 \item{rare_base_frequency}{Smoothed frequency below which a base counts as
 "rare" at its site (default 0.01).}
@@ -56,6 +61,11 @@ translation, the per-site profile score, and the chimera result. Default
 \item{genetic_code}{Genetic code for translation. Only NCBI code \code{4}
 (protozoan mitochondrial) is implemented; it is the correct code for avian
 haemosporidians.}
+
+\item{window_first}{The first frame column in the reference alignment: 1 (a
+479-column alignment) or 2 (a 478-column alignment that starts at frame
+column 2). \code{NULL} (the default) takes it as described under
+\emph{Reading frame}.}
 }
 \value{
 An object of class \code{malavi_lineage_qc}: a list with
@@ -63,8 +73,8 @@ An object of class \code{malavi_lineage_qc}: a list with
     \item{\code{call}}{the overall verdict: \code{known_lineage} (an exact match
       covering enough of the query -- see \code{matches_known_lineage_over_short_overlap}
       under \emph{Flags} for what happens when it does not),
-      \code{contains_stop_codon} (translation in frame 1 hits a stop, so the
-      sequence or its frame is wrong), \code{possible_chimera},
+      \code{contains_stop_codon} (translation in the barcode's reading frame
+      hits a stop, so the sequence or its frame is wrong), \code{possible_chimera},
       \code{no_exact_match} (the residual: nothing in the reference is
       identical to it, which is a statement about the reference rather than a
       verdict on the query), or \code{invalid_sequence} (could not be
@@ -99,10 +109,12 @@ An object of class \code{malavi_lineage_qc}: a list with
 }
 \description{
 \strong{Experimental, use with caution.} A lightweight plausibility screen for
-a single, already-aligned cytochrome \emph{b} barcode (479 bp by default). It
+a single, already-aligned cytochrome \emph{b} barcode (the width of the bundled
+alignment by default: 479 bp, or 478 bp for a release cut to the 478 bp
+barcode). It
 does \strong{not} decide whether a lineage is real; it flags features that are
 surprising relative to curated MalAvi diversity so you can review them by hand.
-Read warnings as "worth a look", not "this is definitely an error".
+A warning means that the feature should be checked, not that it is an error.
 }
 \details{
 The query must already be aligned to the MalAvi barcode (same length and
@@ -119,27 +131,57 @@ and every lineage more than 20 bp from its nearest neighbor came out
 \code{possible_error} -- including a described \emph{Leucocytozoon} species at
 a score of 0. No term was normalized by distance, so the composite was in
 effect a measure of how divergent a sequence is, and divergence is the one
-property a genuinely new lineage has. It could not tell an artifact from a
-discovery, while its call names implied it could.
+property a genuinely new lineage has. It could not distinguish a sequencing artifact from a
+genuinely new lineage, although the names of its calls implied that it could.
 
-What remains is every count it was made of, each a checkable fact, in
-\code{summary} as one row per query -- so \code{rbind}-ing the summaries of a
-set of sequences gives a table to sort, filter and model. Judging them is left
-to you, because it depends on what you are screening: a within-sample ASV set,
+What remains is each of the counts the score was built from, in
+\code{summary} as one row per query, so that \code{rbind}-ing the summaries of a
+set of sequences gives a table to sort, filter and model. Each count is a fact that
+can be checked. Judging the counts is left
+to you, because the appropriate thresholds depend on what you are screening: a within-sample ASV set,
 a set of new deposits, and a re-check of the database itself do not want the
 same thresholds. The
 translation uses genetic code 4 (protozoan mitochondrial), the correct code
 for avian haemosporidians. The bundled MalAvi version, genetic code, and
 expected length used for a given result are recorded on the returned object
-(\code{attr(x, "malavi_meta")}) and shown when it is printed.
+(\code{attr(x, "malavi_meta")}) and shown when it is printed; so is
+\code{window_first} when the reading frame is that of the 478 bp barcode
+(printed as "barcode window: frame columns 2-479"). At window 1
+\code{window_first} is not recorded and nothing about the window is printed.
+A result whose \code{malavi_meta} attribute, or its \code{window_first}
+element, is missing is read as window 1. Such a result can come from
+operations that drop attributes, such as \code{dplyr} verbs or \code{rbind}
+on the summaries.
 }
+\section{Reading frame}{
+
+Translation, codon positions and the synonymous/nonsynonymous classification
+follow the barcode's reading frame, which starts at frame column 1 (see
+\code{\link{malavi_window}}). In a 479-column alignment that is position 1. In
+the 478-column alignment of a release that starts at frame column 2, positions
+1 and 2 are the end of a codon whose first base is not in the barcode, and the
+first complete codon starts at position 3; those two positions are compared and
+counted like any other, but their codon is not translated. The window is taken
+from the bundled release. A \code{reference} you supply is read by its width
+unless you set \code{window_first}: with the bundled alignment's width (for
+example the bundled alignment with one lineage held out) it is read in the
+bundled release's frame; otherwise a 478-column reference is read as the
+478 bp barcode and a 479-column one as the whole frame, each with a message
+saying so; a reference of any other width is read with the frame starting at
+its first column, with a warning asking you to set \code{window_first}.
+A \code{window_first} you set must fit the alignment: the bundled alignment
+must have exactly the window's width, and a supplied reference may not be
+wider than it. A \code{site_profile} you supply must have the codon
+positions of the window in use.
+}
+
 \section{Screening a lineage that is already in MalAvi}{
 
 The screen compares the query against every sequence in \code{reference}. A
 query taken from the MalAvi release is therefore in its own reference: it
 matches itself at distance 0 and always returns \code{call = "known_lineage"},
-whatever its own quality. The failure mode is a confident-looking pass rather
-than an error, so it is easy to miss.
+whatever its own quality. In that case the result is a pass that looks confident rather
+than an error, so the problem is easy to miss.
 
 To QC a lineage that is already in the database, hold it out of the reference:
 
@@ -165,23 +207,25 @@ you may see:
   \item{\code{wrong_length_*}}{the query is not the expected barcode length.}
   \item{\code{contains_gaps}, \code{contains_N}, \code{contains_ambiguity_codes},
     \code{invalid_or_disallowed_characters}}{the query is not clean A/C/G/T.}
-  \item{\code{contains_stop_codon}}{translation (frame 1, genetic code 4)
-    contains a stop codon -- a strong sign of an error or wrong frame.}
-  \item{\code{placed_in_malavi_frame}}{the query was shorter than the 479 bp
-    barcode window and was placed into it before screening, with the uncovered
+  \item{\code{contains_stop_codon}}{translation (the barcode's reading frame,
+    genetic code 4) contains a stop codon -- a strong sign of an error or wrong
+    frame.}
+  \item{\code{placed_in_malavi_frame}}{the query was shorter than the reference
+    alignment and was placed into it before screening, with the uncovered
     positions scored as unknown rather than as differences. A partial barcode is
     ordinary -- most MalAvi lineages cover only part of the window -- so this
     records what was done, not a fault. The message gives the frame position it was
     placed at. A query that cannot be placed convincingly, or one LONGER than the
     window, is still \code{invalid_sequence}.}
   \item{\code{possible_frame_shift_check_padding}}{the query has stop codons in
-    frame 1 but none in frame 2 or 3, so the reading frame is shifted. Two
+    the barcode's reading frame (frame 1) but none in one of the frames one or
+    two bases from it (frames 2 and 3), so the reading frame is shifted. Two
     causes produce this and the flag cannot separate them: a short amplicon
     padded on the wrong end (a handling artifact -- the sequence is fine and
     only needs re-placing), or an indel (a sequencing error -- the sequence
     needs re-reading). The other warnings on such a query (divergence,
     chimera, nonsynonymous counts) are artifacts of the shift either way;
-    re-place the sequence in the 479 bp frame (see
+    re-place the sequence in the barcode (see
     \code{\link{frame_to_malavi}}) and screen it again. Stop codons that
     survive correct placement point to an indel.}
   \item{\code{exact_match_to_known_lineage}, \code{near_known_lineage},

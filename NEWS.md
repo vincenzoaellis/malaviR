@@ -1,3 +1,62 @@
+# malaviR 1.4.0
+
+**The barcode window.** The cytochrome *b* barcode frame is 479 columns (gene positions
+235-713), and a release has so far contained all of it. The next MalAvi edition contains
+frame columns 2-479 instead: a 478 bp barcode with positions numbered 1-478, without the
+first frame column, which is the last base of the forward primer. A bundled release now
+states which it holds, as `metadata$window_first` in the bundle (1: the whole frame; 2: the
+478 bp barcode). A bundle without it, including the bundled release 2026-09-15, is read as
+the whole frame.
+
+Removing the first base moves the reading frame. In the 478 bp barcode, positions 1 and 2
+are the end of a codon whose first base is not in the barcode, and the first complete codon
+starts at position 3; the codon position of position *p* is ((*p* + `window_first` - 2) mod
+3) + 1. Everything that translates or uses codon positions now follows the window:
+translation, the stop-codon count and the reading-frame diagnosis in `lineage_qc()`, codon
+positions and the synonymous/nonsynonymous classification in `lineage_qc()` and
+`build_malavi_site_profile()`, and the classification of singletons in `lineage_screen()`.
+Positions in results are the columns of the bundled alignment: 1-479 for a release with the
+whole frame, 1-478 for a release cut to the barcode.
+
+- `malavi_window()` (new) reports the window of the bundled release and where its first
+  complete codon starts.
+- `lineage_qc()`, `build_malavi_site_profile()`, `lineage_screen()` and `frame_to_malavi()`
+  gain `window_first`. By default it comes from the bundled release. A reference supplied
+  with a different width from the bundled alignment is read by its width: 478 columns as
+  the 478 bp barcode and 479 as the whole frame, each with a message; any other width with
+  the frame starting at its first column, as before, now with a warning asking for
+  `window_first`. A `window_first` that contradicts the alignment (the bundled alignment of
+  another width, or a supplied reference wider than the window) is refused, and so is a
+  `site_profile` whose codon positions belong to another window. A supplied reference no
+  longer needs `version` to name a bundled release. The default `expected_length` of
+  `lineage_qc()` is the width of the window (479 or 478) instead of a fixed 479.
+- `frame_to_malavi()` returns sequences that line up with the bundled alignment. For the
+  478 bp barcode a haem ASV needs no padding and a leuc ASV gets only its two `N`s on the
+  right. `frame_start` and `frame_end` are still frame columns 1-479; at the 478 bp barcode
+  a window from frame column 1 loses that base with a warning, and `reference_length` must
+  be 479.
+- `extract_table()` reads two further tables when the bundled release carries them,
+  `"Removed Records"` (`removed_records`) and `"Table of Lineage Names"`
+  (`lineage_names`). For a release without them it returns an empty table with the
+  attribute `malavi_absent`, and `extract_table("all")` lists them only when present.
+- The `malavi_issues()` check "Lineage history names that do not resolve" follows each
+  name through later renames, merges and removals, so a name that a later merge or removal
+  takes further resolves, while a name renamed to itself or a chain of names that loops
+  does not. It also checks the history events `genus_updated` and `species_updated` (a new
+  genus or species label under the same name).
+- `data-raw/process_release.R` records the window from the width of the release FASTA
+  (479 or 478; any other width is refused), refuses an alignment that does not translate
+  in that window's reading frame (a 478-column FASTA cut at the wrong end of the frame),
+  and sizes the BLAST index to the width.
+
+The bundled data are unchanged (release 2026-09-15). With them every function returns
+what version 1.3.4 returned when called on the bundled alignment or on a supplied
+reference of its width: the outputs of the main functions were captured with both
+versions and compared with `identical()`, and `tests/testthat/test-window-identity.R`
+keeps the cheaper part of that comparison. The exceptions are those listed above: a
+supplied 478-column reference is now read as the 478 bp barcode, and calls whose
+`window_first`, `site_profile` or `reference_length` contradict the window are refused.
+
 # malaviR 1.3.4
 
 **A seventh table, "Genomic Resources".** `extract_table("Genomic Resources")` (key

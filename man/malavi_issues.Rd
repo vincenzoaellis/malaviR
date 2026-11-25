@@ -25,8 +25,8 @@ wrong with them.
 \details{
 Each issue is \strong{re-derived from the release you have loaded} rather than
 stored as text, and the lineages named in each sentence are the ones found in
-that release. An issue that a future MalAvi release fixes stops being found
-and simply drops out of the report, without anything in the package changing.
+that release. An issue that is fixed in a later MalAvi release is no longer found
+and so no longer appears in the report, without any change to the package.
 
 These are upstream data problems. Fixing them properly means fixing them in a
 future MalAvi release.

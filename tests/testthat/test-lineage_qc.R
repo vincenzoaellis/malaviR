@@ -1,3 +1,7 @@
+## The references in this file are small synthetic alignments (9 or 12 columns),
+## read in the reading frame that starts at their first column. Their width names
+## neither MalAvi window, so the calls give window_first = 1 explicitly; without
+## it lineage_qc() would assume the same frame but warn (see test-window.R).
 ## A tiny in-frame reference alignment (length 12 = 4 codons) so translation,
 ## site profiling, and nearest-lineage logic can be checked deterministically.
 ##   ref1: ATG TTT GGG CCC  -> M F G P
@@ -11,7 +15,7 @@ make_ref <- function() {
 }
 
 test_that("build_malavi_site_profile summarizes sites correctly", {
-  prof <- build_malavi_site_profile(make_ref())
+  prof <- build_malavi_site_profile(make_ref(), window_first = 1)
   expect_equal(nrow(prof), 12)
   expect_equal(prof$codon_position, rep(1:3, 4))
 
@@ -23,7 +27,7 @@ test_that("build_malavi_site_profile summarizes sites correctly", {
 })
 
 test_that("lineage_qc calls an exact match a known lineage", {
-  qc <- lineage_qc("atgtttgggccc", make_ref(),
+  qc <- lineage_qc("atgtttgggccc", make_ref(), window_first = 1,
                    expected_length = 12, chimera_check = FALSE)
   expect_s3_class(qc, "malavi_lineage_qc")
   expect_equal(qc$call, "known_lineage")
@@ -34,7 +38,7 @@ test_that("lineage_qc calls an exact match a known lineage", {
 
 test_that("lineage_qc reports distance to the nearest lineage", {
   ## one base off ref1 (position 12 C->A) -> nearest distance 1
-  qc <- lineage_qc("atgtttgggcca", make_ref(),
+  qc <- lineage_qc("atgtttgggcca", make_ref(), window_first = 1,
                    expected_length = 12, chimera_check = FALSE)
   expect_equal(qc$summary$nearest_distance, 1)
   expect_true("near_known_lineage" %in% qc$flags)
@@ -42,20 +46,20 @@ test_that("lineage_qc reports distance to the nearest lineage", {
 
 test_that("lineage_qc detects a stop codon under genetic code 4", {
   ## TAA at codon 2 is a stop under code 4
-  qc <- lineage_qc("atgtaagggccc", make_ref(),
+  qc <- lineage_qc("atgtaagggccc", make_ref(), window_first = 1,
                    expected_length = 12, chimera_check = FALSE)
   expect_true("contains_stop_codon" %in% qc$flags)
   expect_equal(qc$summary$n_stop_codons, 1)
   expect_equal(qc$call, "contains_stop_codon")
 
   ## TGA is tryptophan (not a stop) under code 4 -> no stop flag
-  qc2 <- lineage_qc("atgtgagggccc", make_ref(),
+  qc2 <- lineage_qc("atgtgagggccc", make_ref(), window_first = 1,
                     expected_length = 12, chimera_check = FALSE)
   expect_false("contains_stop_codon" %in% qc2$flags)
 })
 
 test_that("lineage_qc returns an invalid_sequence result for wrong length", {
-  qc <- lineage_qc("atgtttgggcc", make_ref(),    # 11 bp
+  qc <- lineage_qc("atgtttgggcc", make_ref(), window_first = 1,    # 11 bp
                    expected_length = 12, chimera_check = FALSE)
   expect_equal(qc$call, "invalid_sequence")
   expect_null(qc$score)                       # the composite score went in 1.2.0
@@ -68,21 +72,21 @@ test_that("lineage_qc honors a user-set rare_base_frequency threshold", {
   ## a base that is real but uncommon at its site should be counted as "rare"
   ## only once the rare_base_frequency cutoff is raised above its frequency
   q <- "atgttcgggccc"   # the position-6 minority base (C)
-  n_low  <- lineage_qc(q, make_ref(), expected_length = 12,
+  n_low  <- lineage_qc(q, make_ref(), window_first = 1, expected_length = 12,
                        rare_base_frequency = 0.001, chimera_check = FALSE)$counts[["n_rare_site_bases"]]
-  n_high <- lineage_qc(q, make_ref(), expected_length = 12,
+  n_high <- lineage_qc(q, make_ref(), window_first = 1, expected_length = 12,
                        rare_base_frequency = 0.99, chimera_check = FALSE)$counts[["n_rare_site_bases"]]
   expect_gt(n_high, n_low)
 })
 
 test_that("lineage_qc keeps full category counts and details on request", {
-  qc <- lineage_qc("atgtttgggcca", make_ref(), expected_length = 12,
+  qc <- lineage_qc("atgtttgggcca", make_ref(), window_first = 1, expected_length = 12,
                    chimera_check = FALSE)
   expect_true(all(c("n_invariant_site_changes", "n_rare_site_bases",
                     "n_transversions") %in% names(qc$counts)))
   expect_null(qc$translation)            # details off by default
 
-  qc2 <- lineage_qc("atgtttgggcca", make_ref(), expected_length = 12,
+  qc2 <- lineage_qc("atgtttgggcca", make_ref(), window_first = 1, expected_length = 12,
                     chimera_check = FALSE, details = TRUE)
   expect_false(is.null(qc2$translation))
 })
@@ -100,7 +104,8 @@ test_that("an exact match outranks an N-containing near-twin at distance 0", {
   clean <- strsplit("atgtttgggccc", "")[[1]]   # the genuine exact match
   ref   <- ape::as.DNAbin(rbind(ntwin = ntwin, clean = clean))
 
-  qc <- lineage_qc("atgtttgggccc", ref, expected_length = 12, chimera_check = FALSE)
+  qc <- lineage_qc("atgtttgggccc", ref, window_first = 1, expected_length = 12,
+                   chimera_check = FALSE)
   expect_equal(qc$summary$nearest_distance, 0)
   expect_true("exact_match_to_known_lineage" %in% qc$flags)
   expect_equal(qc$summary$nearest_lineage, "clean")   # not the N-twin
@@ -141,7 +146,8 @@ test_that("an AGA/AGG substitution is scored synonymous, not nonsynonymous", {
   ## under table 4, R vs R under table 5 too) is not a discriminating case, so we
   ## use AGA -> CGA, which the old table scored S -> R, i.e. nonsynonymous.
   ref <- ape::as.DNAbin(rbind(r1 = strsplit("atgagaggg", "")[[1]]))
-  qc  <- lineage_qc("atgcgaggg", ref, expected_length = 9, chimera_check = FALSE)
+  qc  <- lineage_qc("atgcgaggg", ref, window_first = 1, expected_length = 9,
+                    chimera_check = FALSE)
   expect_equal(nrow(qc$mutations), 1L)
   expect_equal(qc$mutations$nearest_aa, "R")
   expect_equal(qc$mutations$query_aa, "R")
@@ -159,7 +165,7 @@ test_that("lineage_qc flags a likely frame shift when another frame is stop-free
   ##   frame 1: TAA CTA AGG GCC -> *  L R A   (stop)
   ##   frame 2: AAC TAA GGG CC  ->  N *  G    (stop)
   ##   frame 3: ACT AAG GGC C   ->  T K  G    (clean)
-  qc <- lineage_qc("taactaagggcc", make_ref(),
+  qc <- lineage_qc("taactaagggcc", make_ref(), window_first = 1,
                    expected_length = 12, chimera_check = FALSE)
   expect_true("contains_stop_codon" %in% qc$flags)
   expect_true("possible_frame_shift_check_padding" %in% qc$flags)
@@ -175,7 +181,7 @@ test_that("lineage_qc does not claim a frame shift when every frame has a stop",
   ## Stops in all three frames means the sequence is genuinely bad, not shifted,
   ## so the frame-shift flag and its message must stay absent.
   ##   frame 1: TTA GTT AGT TAG,  frame 2: TAG TTA GTT AG,  frame 3: AGT TAG TTA G
-  qc <- lineage_qc("ttagttagttag", make_ref(),
+  qc <- lineage_qc("ttagttagttag", make_ref(), window_first = 1,
                    expected_length = 12, chimera_check = FALSE)
   expect_true("contains_stop_codon" %in% qc$flags)
   expect_false("possible_frame_shift_check_padding" %in% qc$flags)
@@ -185,7 +191,7 @@ test_that("lineage_qc does not claim a frame shift when every frame has a stop",
 test_that("a correctly framed query never gets the frame-shift flag", {
   ## The check only ever runs on a query that already has a frame-1 stop, so a
   ## clean sequence cannot pick the flag up.
-  qc <- lineage_qc("atgtttgggccc", make_ref(),
+  qc <- lineage_qc("atgtttgggccc", make_ref(), window_first = 1,
                    expected_length = 12, chimera_check = FALSE)
   expect_false("possible_frame_shift_check_padding" %in% qc$flags)
   expect_null(qc$message)
@@ -216,7 +222,7 @@ test_that("a real MalAvi lineage padded on the wrong end is diagnosed as shifted
 })
 
 test_that("lineage_qc rejects unsupported genetic codes", {
-  expect_error(lineage_qc("atgtttgggccc", make_ref(), genetic_code = 1),
+  expect_error(lineage_qc("atgtttgggccc", make_ref(), window_first = 1, genetic_code = 1),
                "genetic_code = 4")
 })
 
@@ -447,7 +453,7 @@ test_that("a change at an invariant site is scored as one, not as an unobserved 
     r1 = strsplit("aaacccgggttt", "")[[1]],
     r2 = strsplit("aaacccgggttt", "")[[1]],
     r3 = strsplit("aaacccgggtta", "")[[1]]))
-  profile <- build_malavi_site_profile(aln)
+  profile <- build_malavi_site_profile(aln, window_first = 1)
   expect_true(profile$invariant[1])              # position 1 is invariant "A"
 
   query <- "gaacccgggttt"                        # G at the invariant first position
@@ -455,7 +461,7 @@ test_that("a change at an invariant site is scored as one, not as an unobserved 
   scored <- malaviR:::.qc_score_site(strsplit(toupper(query), "")[[1]], profile)
   expect_equal(scored$site_flags[1], "invariant_site_change")
 
-  qc <- lineage_qc(query, reference = aln, expected_length = 12,
+  qc <- lineage_qc(query, reference = aln, window_first = 1, expected_length = 12,
                    chimera_check = FALSE)
   expect_equal(unname(qc$counts["n_invariant_site_changes"]), 1L)
   expect_equal(unname(qc$counts["n_bases_never_observed"]), 0L)
@@ -468,7 +474,7 @@ test_that("the composite plausibility score is gone and the counts are in summar
   ## nearest neighbor came out possible_error, including a described Leucocytozoon
   ## species at a score of 0 -- because no penalty term was normalized by distance,
   ## so the composite measured divergence, which is what a new lineage has.
-  qc <- lineage_qc("atgtttgggccc", make_ref(), expected_length = 12,
+  qc <- lineage_qc("atgtttgggccc", make_ref(), window_first = 1, expected_length = 12,
                    chimera_check = FALSE)
 
   expect_null(qc$score)
@@ -491,7 +497,8 @@ test_that("summaries of several queries rbind into one table", {
   ## an exact match, a one-base difference, a stop codon, and a wrong length
   qs  <- c("atgtttgggccc", "atgtttcggccc", "atgtaagggccc", "atgtttgggcc")
   tab <- do.call(rbind, lapply(qs, function(q)
-    lineage_qc(q, ref, expected_length = 12, chimera_check = FALSE)$summary))
+    lineage_qc(q, ref, window_first = 1, expected_length = 12,
+               chimera_check = FALSE)$summary))
 
   expect_equal(nrow(tab), 4L)
   expect_true(is.numeric(tab$n_mutations))

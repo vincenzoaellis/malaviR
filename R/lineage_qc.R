@@ -6,7 +6,7 @@
 #'
 #' \strong{Experimental.} A helper used by \code{\link{lineage_qc}}. In an
 #' aligned set of sequences, every column (a
-#' "site", i.e. one position along the 479 bp barcode) lines up the same base
+#' "site", i.e. one position along the barcode) lines up the same base
 #' across all lineages. This function walks the alignment column by column and
 #' records, for each site, which DNA bases (A/C/G/T) occur there and how often --
 #' the consensus (most common) base, how variable the site is, and so on. The QC
@@ -37,15 +37,23 @@
 #'   value (0.01) barely perturbs the observed frequencies, so genuinely
 #'   unobserved bases stay very rare (and thus stay flag-worthy); a larger value
 #'   would make never-seen bases look more ordinary.
+#' @param window_first The first frame column in the alignment: 1 (a 479-column
+#'   alignment) or 2 (a 478-column alignment that starts at frame column 2). It
+#'   sets \code{codon_position}. Leave it \code{NULL} (the default) to take it
+#'   from the bundled release; see \emph{Reading frame} in
+#'   \code{\link{lineage_qc}} for how a supplied \code{reference} is read.
 #' @return A \code{data.frame} with one row per alignment position (one row per
 #'   column of the alignment):
 #'   \describe{
 #'     \item{\code{position}}{the site's index along the barcode, i.e. its 1-based
 #'       column number in the alignment (1 = first aligned base).}
-#'     \item{\code{codon_position}}{where the site falls within its codon under
-#'       reading frame 1: 1, 2, or 3 (position 1 -> 1, 2 -> 2, 3 -> 3, 4 -> 1, ...).
-#'       Third-position sites tolerate synonymous change, so this flags how
-#'       constrained the site is expected to be.}
+#'     \item{\code{codon_position}}{where the site falls within its codon: 1, 2,
+#'       or 3. In a 479-column alignment reading frame 1 starts at position 1
+#'       (position 1 -> 1, 2 -> 2, 3 -> 3, 4 -> 1, ...). In the 478-column
+#'       alignment of a release that starts at frame column 2, position 1 is
+#'       codon position 2 (position 1 -> 2, 2 -> 3, 3 -> 1, ...); see
+#'       \code{\link{malavi_window}}. Third-position sites tolerate synonymous
+#'       change, so this flags how constrained the site is expected to be.}
 #'     \item{\code{n_seqs}}{number of sequences with a called base (A/C/G/T)
 #'       at the site (i.e. not a gap or ambiguity).}
 #'     \item{\code{count_A}, \code{count_C}, \code{count_G}, \code{count_T}}{number
@@ -67,15 +75,21 @@
 #' head(profile)
 #' @export
 build_malavi_site_profile <- function(reference = NULL, version = "latest",
-                                      pseudocount = 0.01) {
+                                      pseudocount = 0.01, window_first = NULL) {
   charmat <- .qc_char_matrix(reference, version)
-  .qc_site_profile(charmat, pseudocount = pseudocount)
+  ## the reading frame of this alignment: given, or from the bundled release
+  window_first <- .malavi_window_for(
+    window_first, n_columns = ncol(charmat), reference_supplied = !is.null(reference),
+    version = version)
+  .qc_site_profile(charmat, pseudocount = pseudocount, window_first = window_first)
 }
 
 #' Quality-control screen for a candidate MalAvi lineage
 #'
 #' \strong{Experimental, use with caution.} A lightweight plausibility screen for
-#' a single, already-aligned cytochrome \emph{b} barcode (479 bp by default). It
+#' a single, already-aligned cytochrome \emph{b} barcode (the width of the bundled
+#' alignment by default: 479 bp, or 478 bp for a release cut to the 478 bp
+#' barcode). It
 #' does \strong{not} decide whether a lineage is real; it flags features that are
 #' surprising relative to curated MalAvi diversity so you can review them by hand.
 #' A warning means that the feature should be checked, not that it is an error.
@@ -107,7 +121,34 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #' translation uses genetic code 4 (protozoan mitochondrial), the correct code
 #' for avian haemosporidians. The bundled MalAvi version, genetic code, and
 #' expected length used for a given result are recorded on the returned object
-#' (\code{attr(x, "malavi_meta")}) and shown when it is printed.
+#' (\code{attr(x, "malavi_meta")}) and shown when it is printed; so is
+#' \code{window_first} when the reading frame is that of the 478 bp barcode
+#' (printed as "barcode window: frame columns 2-479"). At window 1
+#' \code{window_first} is not recorded and nothing about the window is printed.
+#' A result whose \code{malavi_meta} attribute, or its \code{window_first}
+#' element, is missing is read as window 1. Such a result can come from
+#' operations that drop attributes, such as \code{dplyr} verbs or \code{rbind}
+#' on the summaries.
+#'
+#' @section Reading frame:
+#' Translation, codon positions and the synonymous/nonsynonymous classification
+#' follow the barcode's reading frame, which starts at frame column 1 (see
+#' \code{\link{malavi_window}}). In a 479-column alignment that is position 1. In
+#' the 478-column alignment of a release that starts at frame column 2, positions
+#' 1 and 2 are the end of a codon whose first base is not in the barcode, and the
+#' first complete codon starts at position 3; those two positions are compared and
+#' counted like any other, but their codon is not translated. The window is taken
+#' from the bundled release. A \code{reference} you supply is read by its width
+#' unless you set \code{window_first}: with the bundled alignment's width (for
+#' example the bundled alignment with one lineage held out) it is read in the
+#' bundled release's frame; otherwise a 478-column reference is read as the
+#' 478 bp barcode and a 479-column one as the whole frame, each with a message
+#' saying so; a reference of any other width is read with the frame starting at
+#' its first column, with a warning asking you to set \code{window_first}.
+#' A \code{window_first} you set must fit the alignment: the bundled alignment
+#' must have exactly the window's width, and a supplied reference may not be
+#' wider than it. A \code{site_profile} you supply must have the codon
+#' positions of the window in use.
 #'
 #' @section Screening a lineage that is already in MalAvi:
 #' The screen compares the query against every sequence in \code{reference}. A
@@ -138,23 +179,25 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #'   \item{\code{wrong_length_*}}{the query is not the expected barcode length.}
 #'   \item{\code{contains_gaps}, \code{contains_N}, \code{contains_ambiguity_codes},
 #'     \code{invalid_or_disallowed_characters}}{the query is not clean A/C/G/T.}
-#'   \item{\code{contains_stop_codon}}{translation (frame 1, genetic code 4)
-#'     contains a stop codon -- a strong sign of an error or wrong frame.}
-#'   \item{\code{placed_in_malavi_frame}}{the query was shorter than the 479 bp
-#'     barcode window and was placed into it before screening, with the uncovered
+#'   \item{\code{contains_stop_codon}}{translation (the barcode's reading frame,
+#'     genetic code 4) contains a stop codon -- a strong sign of an error or wrong
+#'     frame.}
+#'   \item{\code{placed_in_malavi_frame}}{the query was shorter than the reference
+#'     alignment and was placed into it before screening, with the uncovered
 #'     positions scored as unknown rather than as differences. A partial barcode is
 #'     ordinary -- most MalAvi lineages cover only part of the window -- so this
 #'     records what was done, not a fault. The message gives the frame position it was
 #'     placed at. A query that cannot be placed convincingly, or one LONGER than the
 #'     window, is still \code{invalid_sequence}.}
 #'   \item{\code{possible_frame_shift_check_padding}}{the query has stop codons in
-#'     frame 1 but none in frame 2 or 3, so the reading frame is shifted. Two
+#'     the barcode's reading frame (frame 1) but none in one of the frames one or
+#'     two bases from it (frames 2 and 3), so the reading frame is shifted. Two
 #'     causes produce this and the flag cannot separate them: a short amplicon
 #'     padded on the wrong end (a handling artifact -- the sequence is fine and
 #'     only needs re-placing), or an indel (a sequencing error -- the sequence
 #'     needs re-reading). The other warnings on such a query (divergence,
 #'     chimera, nonsynonymous counts) are artifacts of the shift either way;
-#'     re-place the sequence in the 479 bp frame (see
+#'     re-place the sequence in the barcode (see
 #'     \code{\link{frame_to_malavi}}) and screen it again. Stop codons that
 #'     survive correct placement point to an indel.}
 #'   \item{\code{exact_match_to_known_lineage}, \code{near_known_lineage},
@@ -201,8 +244,12 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #'   \code{NULL}. Supply it to avoid rebuilding when screening many sequences.
 #' @param version MalAvi release to use when \code{reference} is \code{NULL}; a
 #'   date string or \code{"latest"} (default).
-#' @param expected_length Expected barcode length in bp (479 for MalAvi). A query
-#'   of a different length is reported as \code{invalid_sequence}.
+#' @param expected_length Expected barcode length in bp. \code{NULL} (the
+#'   default) means the width of the window in use: 479 for a release with the
+#'   whole frame, 478 for a release cut to the 478 bp barcode (see
+#'   \code{\link{malavi_window}}). A query of a different length is flagged
+#'   \code{wrong_length_*}; one that is shorter than the reference is placed into
+#'   it, and one that still does not fit is reported as \code{invalid_sequence}.
 #' @param rare_base_frequency Smoothed frequency below which a base counts as
 #'   "rare" at its site (default 0.01).
 #' @param allow_ambiguity If \code{FALSE} (default), gaps and IUPAC ambiguity
@@ -218,13 +265,17 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #' @param genetic_code Genetic code for translation. Only NCBI code \code{4}
 #'   (protozoan mitochondrial) is implemented; it is the correct code for avian
 #'   haemosporidians.
+#' @param window_first The first frame column in the reference alignment: 1 (a
+#'   479-column alignment) or 2 (a 478-column alignment that starts at frame
+#'   column 2). \code{NULL} (the default) takes it as described under
+#'   \emph{Reading frame}.
 #' @return An object of class \code{malavi_lineage_qc}: a list with
 #'   \describe{
 #'     \item{\code{call}}{the overall verdict: \code{known_lineage} (an exact match
 #'       covering enough of the query -- see \code{matches_known_lineage_over_short_overlap}
 #'       under \emph{Flags} for what happens when it does not),
-#'       \code{contains_stop_codon} (translation in frame 1 hits a stop, so the
-#'       sequence or its frame is wrong), \code{possible_chimera},
+#'       \code{contains_stop_codon} (translation in the barcode's reading frame
+#'       hits a stop, so the sequence or its frame is wrong), \code{possible_chimera},
 #'       \code{no_exact_match} (the residual: nothing in the reference is
 #'       identical to it, which is a statement about the reference rather than a
 #'       verdict on the query), or \code{invalid_sequence} (could not be
@@ -268,23 +319,49 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #' @export
 lineage_qc <- function(query, reference = NULL, site_profile = NULL,
                        version = "latest",
-                       expected_length = 479, rare_base_frequency = 0.01,
+                       expected_length = NULL, rare_base_frequency = 0.01,
                        allow_ambiguity = FALSE, chimera_check = TRUE,
-                       pseudocount = 0.01, details = FALSE, genetic_code = 4) {
+                       pseudocount = 0.01, details = FALSE, genetic_code = 4,
+                       window_first = NULL) {
   if (genetic_code != 4) {
     stop("lineage_qc() currently implements only genetic_code = 4 ",
          "(protozoan mitochondrial code), which is correct for haemosporidians.",
          call. = FALSE)
   }
 
-  settings <- .lineage_qc_settings(expected_length, rare_base_frequency)
-
   ## build (or reuse) the coded reference and its site profile once
   charmat   <- .qc_char_matrix(reference, version)
   refcode   <- .qc_code_matrix(charmat)
   ref_names <- rownames(charmat)
+
+  ## The reading frame of the reference (R/window.R): given (and checked against
+  ## the reference), or the bundled release's, or read from the width of a
+  ## supplied reference (with a message or warning saying which frame was assumed
+  ## when that width is not the bundled alignment's).
+  window_first <- .malavi_window_for(
+    window_first, n_columns = ncol(charmat), reference_supplied = !is.null(reference),
+    version = version)
+  ## The expected query length is the width of that window unless given: 479 for
+  ## every release up to 2026-09-15 (as the old fixed default was), 478 for a
+  ## release cut to the 478 bp barcode.
+  ## (stored as a double, the type the old default 479 had, so the value stamped
+  ## on the result is unchanged)
+  if (is.null(expected_length)) {
+    expected_length <- as.numeric(.malavi_window_width(window_first))
+  }
+
+  settings <- .lineage_qc_settings(expected_length, rare_base_frequency,
+                                   window_first = window_first)
+
   if (is.null(site_profile)) {
-    site_profile <- .qc_site_profile(charmat, pseudocount = pseudocount)
+    site_profile <- .qc_site_profile(charmat, pseudocount = pseudocount,
+                                     window_first = window_first)
+  } else {
+    ## A site profile supplied by the caller carries its own codon positions,
+    ## fixed when it was built. If they are not the codon positions of the window
+    ## this call resolved, the mutations table would report one reading frame and
+    ## the translation another, so the call is refused (R/window.R).
+    .qc_check_profile_frame(site_profile, window_first)
   }
   code <- .qc_genetic_code_4()
 
@@ -295,9 +372,15 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
   ## The MalAvi version is only meaningful when the bundled alignment was used;
   ## a user-supplied reference gets NA.
   mv <- if (is.null(reference)) .malavi_resolve_version(version) else NA_character_
+  ## The reading frame is stamped as `window_first` when it is not 1, so a saved
+  ## result screened on the 478 bp barcode records that frame. At window_first =
+  ## 1 the element is left out (absent means 1, as in a bundle's metadata), so
+  ## every result at window 1 stays identical() to version 1.3.4.
+  ## (.malavi_attach_meta() drops NULL entries.)
   .malavi_attach_meta(out, malavi_version = mv,
                       genetic_code = genetic_code,
-                      expected_length = expected_length)
+                      expected_length = expected_length,
+                      window_first = if (window_first != 1L) window_first else NULL)
 }
 
 ## Core lineage QC, working from a pre-built coded reference and site profile so
@@ -310,6 +393,8 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
   query  <- .qc_clean_seq(query)
   qchars <- strsplit(query, "", fixed = TRUE)[[1]]
   expected_length <- settings$expected_length
+  ## the reading frame of the reference (R/window.R); 1 unless the caller set it
+  window_first <- if (is.null(settings$window_first)) 1L else settings$window_first
 
   flags <- character(0)
   query_length <- nchar(query)
@@ -349,8 +434,11 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
       qchars <- c(rep("-", lead), qchars, rep("-", trail))
       query  <- paste(qchars, collapse = "")
       flags  <- c(flags, "placed_in_malavi_frame")
+      ## "frame position" for a 479-column reference, as before; "position" for
+      ## the 478 bp barcode, whose positions are numbered 1-478
       placement_message <- paste0(
-        "The query is ", query_length, " bp and was placed at frame position ",
+        "The query is ", query_length, " bp and was placed at ",
+        .malavi_position_word(window_first), " ",
         lead + 1L, " of the ", nrow(site_profile), " bp MalAvi window (",
         lead, " position(s) before it, ", trail, " after) before screening. ",
         "Those positions are scored as unknown, not as differences. A partial ",
@@ -385,7 +473,7 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
   }
 
   ## ---- translation / stop codons ----
-  aa <- .qc_translate(qchars, code)
+  aa <- .qc_translate(qchars, code, window_first = window_first)
   n_stop_codons <- sum(aa == "*")
   has_stop_codon <- n_stop_codons > 0
   has_unknown_aa <- any(aa == "X")
@@ -402,7 +490,7 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
   ## rejected but can never rescue one that passes.
   frame_message <- NULL
   if (has_stop_codon) {
-    frame_stops <- .qc_frame_stop_counts(qchars, code)
+    frame_stops <- .qc_frame_stop_counts(qchars, code, window_first = window_first)
     clean_frames <- which(frame_stops == 0L)
     if (length(clean_frames) > 0) {
       flags <- c(flags, "possible_frame_shift_check_padding")
@@ -415,7 +503,8 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
         "artifact, and the sequence itself is fine -- or there is an indel ",
         "shifting the reading frame, which is a sequencing error and needs ",
         "the sequence re-read rather than re-placed. Check that the sequence ",
-        "is placed in the MalAvi 479 bp frame first (see frame_to_malavi); if ",
+        "is placed in the MalAvi ", .malavi_window_phrase(window_first),
+        " first (see frame_to_malavi); if ",
         "the stops persist once it is correctly placed, suspect an indel."
       )
     }
@@ -472,7 +561,8 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
 
   ## ---- mutations relative to the nearest lineage ----
   nearest_chars  <- charmat[nearest$index[1], ]
-  mutations      <- .qc_annotate_mutations(qchars, nearest_chars, site_profile, code)
+  mutations      <- .qc_annotate_mutations(qchars, nearest_chars, site_profile, code,
+                                           window_first = window_first)
   n_mutations       <- nrow(mutations)
   n_nonsynonymous   <- if (n_mutations) sum(mutations$nonsynonymous) else 0L
   n_second_position <- if (n_mutations) sum(mutations$codon_position == 2) else 0L
@@ -606,6 +696,17 @@ print.malavi_lineage_qc <- function(x, ...) {
     cat("  reference:           ", ref,
         "  (genetic code ", meta$genetic_code,
         ", expected length ", meta$expected_length, " bp)\n", sep = "")
+    ## The barcode window, printed only when the result states one other than
+    ## 1. lineage_qc() stamps window_first only when it is not 1 (absent means
+    ## 1), so a result at window 1 prints exactly as it did in version 1.3.4.
+    ## The line uses the package's wording for the window (R/window.R):
+    ## "the 478 bp barcode", "frame columns 2-479".
+    window_first <- meta$window_first
+    if (!is.null(window_first) && !identical(as.integer(window_first), 1L)) {
+      cat("  barcode window:      frame columns ", window_first, "-",
+          .MALAVI_FRAME_WIDTH, " (the ", .malavi_window_phrase(window_first),
+          ", positions 1-", .malavi_window_width(window_first), ")\n", sep = "")
+    }
   }
   cat("\nFlags:\n")
   if (length(x$flags) == 0) {

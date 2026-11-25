@@ -18,3 +18,4 @@
 ^malavi_lin_qc_notes\.txt$
 ^\.claude$
 ^docs$
+^hs_err_pid.*\.log$

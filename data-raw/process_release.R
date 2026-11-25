@@ -160,7 +160,42 @@ fas <- pick("MalAvi", "fas")
 alignment <- ape::read.dna(fas, format = "fasta")
 message(sprintf("  alignment              %d seqs x %d bp", nrow(alignment), ncol(alignment)))
 
-db_bundle <- c(tables, list(alignment = alignment, version = date_tag))
+## --- the barcode window (R/window.R) -----------------------------------------
+## A release ships either the whole 479-column frame (every release up to
+## 2026-09-15) or the 478 bp barcode, frame columns 2-479. The width of the
+## release FASTA says which, and the bundle records it as
+## metadata$window_first, which the package reads to place the reading frame.
+## Any other width is refused: it would mean the FASTA is not a MalAvi
+## barcode alignment, and guessing a frame for it would mistranslate every codon.
+frame_width <- 479L
+window_first <- switch(as.character(ncol(alignment)),
+                       "479" = 1L,
+                       "478" = 2L,
+                       stop("The release alignment is ", ncol(alignment), " columns wide; ",
+                            "a MalAvi release is 479 (the whole frame) or 478 (frame ",
+                            "columns 2-479).", call. = FALSE))
+message(sprintf("  window                 frame columns %d-%d (window_first = %d)",
+                window_first, frame_width, window_first))
+
+## --- sanity gate: does the alignment translate in that frame? ----------------
+## Width alone cannot tell a 478-column FASTA cut at the right end (frame columns
+## 2-479) from one cut at the wrong end (frame columns 1-478). The check
+## translates every complete sequence in the chosen reading frame and in the two
+## frames one and two bases from it, and refuses unless the chosen frame has
+## fewer sequences with a stop codon than either shifted frame (the rule and the
+## numbers it gives on release 2026-09-15 are written out above
+## .malavi_release_frame_check() in R/window.R). The package's own function is
+## sourced from R/, so the build applies exactly the tested check.
+frame_check_env <- new.env()
+for (f in c("R/internal.R", "R/window.R")) sys.source(file.path(repo, f), envir = frame_check_env)
+frame_check <- frame_check_env$.malavi_release_frame_check(alignment, window_first)
+message(sprintf(paste0("  reading frame check    %d complete sequences; with a stop codon: ",
+                       "%d in the chosen frame, %d and %d in the shifted frames"),
+                frame_check$n_complete, frame_check$with_stop[[1]],
+                frame_check$with_stop[[2]], frame_check$with_stop[[3]]))
+
+db_bundle <- c(tables, list(alignment = alignment, version = date_tag,
+                            metadata = list(window_first = window_first)))
 
 ## --- the genus-outlier table for malavi_issues() -----------------------------
 ## Lineages whose nearest sequences are another genus (see the check "Parasite
@@ -187,8 +222,9 @@ if (requireNamespace("DECIPHER", quietly = TRUE) &&
   message("Building DECIPHER BLAST index (this is the slow step)...")
   db_full <- Biostrings::readDNAStringSet(fas)
   db_ungapped <- DECIPHER::RemoveGaps(db_full)
+  ## patternLength is the barcode's width: 479 or 478 (see the window above)
   index <- DECIPHER::IndexSeqs(db_ungapped, sensitivity = 0.99,
-                               percentIdentity = 99, patternLength = 479)
+                               percentIdentity = 99, patternLength = ncol(alignment))
   blast_bundle <- list(db = db_ungapped, index = index, version = date_tag)
   blast_out <- file.path(outdir, sprintf("malavi_blast_%s.rds", date_tag))
   saveRDS(blast_bundle, blast_out, compress = "xz")

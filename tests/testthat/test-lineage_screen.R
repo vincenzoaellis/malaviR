@@ -12,7 +12,7 @@ make_ref_screen <- function() {
 }
 
 test_that("lineage_screen counts and classifies singleton substitutions", {
-  res <- lineage_screen(reference = make_ref_screen(), studies = FALSE)
+  res <- lineage_screen(reference = make_ref_screen(), studies = FALSE, window_first = 1)
 
   expect_s3_class(res, "data.frame")
   expect_equal(nrow(res), 7)
