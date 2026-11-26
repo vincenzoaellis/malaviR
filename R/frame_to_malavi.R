@@ -10,10 +10,12 @@
 #' parameterized by the sub-window the primers cover, so it works for any MalAvi
 #' cyt \emph{b} primer set, not just the two built in.
 #'
-#' The covered window is given as 1-based inclusive positions in the 479 bp
+#' The covered window is given as 1-based inclusive columns of the 479 bp
 #' reference frame (\code{frame_start}, \code{frame_end}), the numbering of the
-#' primer-frame reference, whatever the release; everything outside it falls
-#' under a primer footprint and is padded with \code{pad_char} (\code{"N"} by
+#' primer-frame reference, whatever the release. In the 478 bp barcode frame
+#' column \code{c} is barcode position \code{c - 1}, so frame columns 2-479 are
+#' barcode positions 1-478; messages about the window give both numbers.
+#' Everything outside the covered window falls under a primer footprint and is padded with \code{pad_char} (\code{"N"} by
 #' default), which \code{lineage_qc()} treats as missing.
 #' Bases under the primer footprint come from the primer, not the template, and
 #' so are genuinely unobservable from these amplicons; representing them as
@@ -25,10 +27,10 @@
 #'
 #' Two primer sets are built in as shortcuts (supply \code{primer = }):
 #' \describe{
-#'   \item{\code{"haem"} (HaemF / HaemR2)}{covers frame positions \strong{2-479}
-#'     (clean ASV 478 bp); pad 1 \code{N} on the left.}
-#'   \item{\code{"leuc"} (HaemFL / HaemR2L)}{covers frame positions \strong{2-477}
-#'     (clean ASV 476 bp); the leuc reverse primer binds two bases further into
+#'   \item{\code{"haem"} (HaemF / HaemR2)}{covers frame columns \strong{2-479}
+#'     (barcode positions 1-478; clean ASV 478 bp); pad 1 \code{N} on the left.}
+#'   \item{\code{"leuc"} (HaemFL / HaemR2L)}{covers frame columns \strong{2-477}
+#'     (barcode positions 1-476; clean ASV 476 bp); the leuc reverse primer binds two bases further into
 #'     the barcode, so pad 1 \code{N} left and 2 \code{N} right.}
 #' }
 #' When the release is cut to the 478 bp barcode (\code{window_first = 2}), the
@@ -57,8 +59,8 @@
 #' @param primer Optional built-in primer set: \code{"haem"} or \code{"leuc"}.
 #'   Supply this \strong{or} \code{frame_start}/\code{frame_end}, not both. If
 #'   \code{NULL} (default), the window must be given explicitly.
-#' @param frame_start,frame_end 1-based inclusive positions, in the reference
-#'   frame, of the first and last template base the primers leave intact (i.e.
+#' @param frame_start,frame_end 1-based inclusive columns, in the 479 bp
+#'   reference frame (not barcode positions), of the first and last template base the primers leave intact (i.e.
 #'   the sub-window the clean ASV occupies). Required when \code{primer} is
 #'   \code{NULL}.
 #' @param reference_length Length of the MalAvi reference frame (default 479).
@@ -88,7 +90,7 @@
 #'   \code{\link{blast_malavi}}
 #' @examples
 #' ## built-in haem assay (clean ASV 478 bp) -> 479 bp frame: 1 N on the left,
-#' ## none on the right (covers frame positions 2-479)
+#' ## none on the right (covers frame columns 2-479, barcode positions 1-478)
 #' haem_asv <- paste(rep("A", 478), collapse = "")
 #' framed_h <- frame_to_malavi(haem_asv, primer = "haem", window_first = 1)
 #' nchar(framed_h)          # 479
@@ -104,8 +106,8 @@
 #' framed_478 <- frame_to_malavi(leuc_asv, primer = "leuc", window_first = 2)
 #' nchar(framed_478)        # 478
 #'
-#' ## an arbitrary primer set covering frame positions 24-479 (clean ASV 456 bp),
-#' ## lined up with the bundled release
+#' ## an arbitrary primer set covering frame columns 24-479 (barcode positions
+#' ## 23-478; clean ASV 456 bp), lined up with the bundled release
 #' asv456 <- paste(rep("C", 456), collapse = "")
 #' frame_to_malavi(asv456, frame_start = 24, frame_end = 479)
 #' @export
@@ -241,12 +243,23 @@ frame_to_malavi <- function(seqs,
 
   n_off <- sum(!is_clean & !is_missing)
   if (n_off > 0L) {
+    ## Where the expected clean ASV lies. At window 1 the frame is the barcode and
+    ## the wording is that of version 1.3.4, unchanged. At window 2 the primer
+    ## window is still given in frame columns, so the message names them as frame
+    ## columns and adds the barcode positions (1-478) they become, through the
+    ## package's one display function, .malavi_position_label() (R/window.R).
+    where <- if (window_first == 1L) {
+      sprintf("frame positions %d-%d", frame_start, frame_end)
+    } else {
+      sprintf("frame columns %d-%d, %s", frame_start, frame_end,
+              .malavi_barcode_span_words(frame_start, frame_end, window_first))
+    }
     msg <- sprintf(paste0("%d of %d sequence(s) are not the expected clean ",
-                          "length (%d bp, = frame positions %d-%d) and were not ",
+                          "length (%d bp, = %s) and were not ",
                           "framed. Off-length ASVs are likely indels, chimeras, ",
                           "or off-target product -- place them manually with ",
                           "blast_malavi()."),
-                   n_off, length(s), clean_len, frame_start, frame_end)
+                   n_off, length(s), clean_len, where)
     if (on_off_length == "error") stop(msg, call. = FALSE)
     warning(msg, call. = FALSE)
     if (on_off_length == "keep") framed[!is_clean & !is_missing] <-

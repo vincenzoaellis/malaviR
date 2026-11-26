@@ -252,6 +252,77 @@ test_that("barcode positions and frame columns convert both ways, and refuse out
   expect_error(to_frame(0, 1), "outside 1-479")
 })
 
+## ---- showing a position (positions numbered 1-478) ----------------------------
+## Positions in results (site profiles, mutation tables, the placement message)
+## are alignment columns, already 1-478 in the barcode; the tests of those are
+## below ("the site profile of the cut alignment ...", "lineage_qc on the 478 bp
+## barcode ...", "a short query placed ..."), and the printed window line is
+## tested above ("print shows the barcode window ..."). These tests cover the
+## display function for frame columns and the message that uses it.
+
+test_that("the display label gives barcode positions at both windows, as the JavaScript does", {
+  label <- malaviR:::.malavi_position_label
+  ## The expected labels are those of positionLabel() in the MalAvi site's
+  ## JavaScript barcode window for frame columns 0, 1, 2, 3, 478, 479
+  ## and 480, recorded here so the two stay the same.
+  columns <- c(0, 1, 2, 3, 478, 479, 480)
+  expect_identical(label(columns, 1),
+                   c("before position 1", "1", "2", "3", "478", "479",
+                     "after position 479"))
+  expect_identical(label(columns, 2),
+                   c("before position 1", "before position 1", "1", "2", "477", "478",
+                     "after position 478"))
+  ## inside the window the label is the conversion .malavi_barcode_position() gives
+  expect_identical(label(2:479, 2),
+                   as.character(malaviR:::.malavi_barcode_position(2:479, 2)))
+  expect_identical(label(1:479, 1), as.character(1:479))
+  ## integers and doubles alike; a missing value stays missing; empty in, empty out
+  expect_identical(label(c(2L, NA_integer_, 479L), 2), c("1", NA, "478"))
+  expect_identical(label(integer(0), 2), character(0))
+  expect_identical(label(NA, 2), NA_character_)
+  ## a fractional column, a non-number, or a window other than 1 or 2 is refused
+  expect_error(label(2.5, 2), "whole number")
+  expect_error(label("2", 2), "whole number")
+  expect_error(label(2, 3), "must be 1")
+})
+
+test_that("a run of frame columns is described by the barcode positions it covers", {
+  span <- malaviR:::.malavi_barcode_span_words
+  expect_identical(span(2, 479, 2), "barcode positions 1-478")
+  expect_error(span(c(2, 3), 479, 2))
+  expect_error(span(NA, 479, 2))
+  expect_identical(span(2, 477, 2), "barcode positions 1-476")
+  expect_identical(span(24, 479, 2), "barcode positions 23-478")
+  ## frame column 1 is not in the 478 bp barcode: left out of the numbers
+  expect_identical(span(1, 479, 2), "barcode positions 1-478")
+  expect_identical(span(1, 1, 2), "before the barcode")
+  ## at window 1 the frame is the barcode
+  expect_identical(span(1, 479, 1), "barcode positions 1-479")
+})
+
+test_that("frame_to_malavi names the expected window in barcode positions at window 2 only", {
+  ## window 1: the wording of version 1.3.4, unchanged
+  expect_warning(frame_to_malavi("ACGT", primer = "haem", window_first = 1),
+                 "(478 bp, = frame positions 2-479)", fixed = TRUE)
+  ## window 2: the frame columns the primers cover, and the barcode positions
+  expect_warning(frame_to_malavi("ACGT", primer = "haem", window_first = 2),
+                 "(478 bp, = frame columns 2-479, barcode positions 1-478)", fixed = TRUE)
+  expect_warning(frame_to_malavi("ACGT", primer = "leuc", window_first = 2),
+                 "(476 bp, = frame columns 2-477, barcode positions 1-476)", fixed = TRUE)
+  expect_warning(frame_to_malavi("ACGT", frame_start = 24, frame_end = 479,
+                                 window_first = 2),
+                 "(456 bp, = frame columns 24-479, barcode positions 23-478)",
+                 fixed = TRUE)
+  ## a primer window from frame column 1: the barcode positions start at 1
+  expect_warning(frame_to_malavi("ACGT", frame_start = 1, frame_end = 479,
+                                 window_first = 2),
+                 "(479 bp, = frame columns 1-479, barcode positions 1-478)", fixed = TRUE)
+  ## the same text when the caller asked for an error
+  expect_error(frame_to_malavi("ACGT", primer = "haem", window_first = 2,
+                               on_off_length = "error"),
+               "frame columns 2-479, barcode positions 1-478", fixed = TRUE)
+})
+
 test_that("codon columns at the ends of the alignment come back NA", {
   codon_cols <- malaviR:::.malavi_codon_columns
   ## window 2: positions 1 and 2 belong to a codon whose first base was cut

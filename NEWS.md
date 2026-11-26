@@ -35,6 +35,15 @@ whole frame, 1-478 for a release cut to the barcode.
   right. `frame_start` and `frame_end` are still frame columns 1-479; at the 478 bp barcode
   a window from frame column 1 loses that base with a warning, and `reference_length` must
   be 479.
+- Positions shown to a person are numbered 1-478 in the 478 bp barcode. Positions in
+  results (`position` in a site profile and in the `mutations` of `lineage_qc()`, the
+  placement message) are columns of the alignment, so they already are: 1-479 for a
+  release with the whole frame, 1-478 for a release cut to the barcode. The frame columns
+  of `frame_to_malavi()` (`frame_start`, `frame_end`) stay frame columns 1-479; at the
+  478 bp barcode its off-length message now gives both, for example "frame columns 2-479,
+  barcode positions 1-478". At the whole frame the message is unchanged. One internal
+  function converts a frame column to the position shown, with the same results as the
+  MalAvi site's own (a column before the barcode is "before position 1").
 - `extract_table()` reads two further tables when the bundled release carries them,
   `"Removed Records"` (`removed_records`) and `"Table of Lineage Names"`
   (`lineage_names`). For a release without them it returns an empty table with the

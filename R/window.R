@@ -23,6 +23,8 @@
 ##
 ## The MalAvi curation pipeline uses the same window and the same position
 ## conversion (.malavi_barcode_position() and .malavi_frame_position() below).
+## A frame column shown to a person goes through .malavi_position_label(), the
+## package's one display function; alignment columns need no conversion.
 ##
 ## A bundle states its window in bundle$metadata$window_first. A bundle without
 ## that element is read as window_first = 1, so every bundle built before the
@@ -247,6 +249,80 @@
     stop("Barcode position(s) outside 1-", width, ".", call. = FALSE)
   }
   as.integer(barcode_position + (window_first - 1L))
+}
+
+## ---- showing a position to a person ------------------------------------------
+##
+## The one function malaviR uses to SHOW a frame column to a person (positions
+## numbered 1-478 in the 478 bp barcode). It is used only where a message or a
+## printed result names a frame column; stored and computed indices are never
+## passed through it.
+##
+## Only frame columns need it. The columns of the bundled alignment, and every
+## position in a result computed from it (site profiles, mutation tables, the
+## placement in lineage_qc()), are already the numbers to show: at window 1 the
+## alignment is the whole frame, so column c is frame position c, the numbering
+## of every release through 2026-09-15; at window 2 the alignment is the 478 bp
+## barcode, so column c is barcode position c. The frame columns a person still
+## meets are the `frame_start`/`frame_end` of frame_to_malavi(), which describe
+## where primers bind and so stay on the 479-column frame.
+##
+## It matches positionLabel() of the MalAvi site's JavaScript
+## barcode window, column for column, at both windows:
+##   * a frame column inside the window: its barcode position, as text
+##     (frame column - (window_first - 1); at window 1 the column itself);
+##   * a frame column before the window (frame column 1 at window 2, or 0 or
+##     less at either window): "before position 1";
+##   * a frame column after the window (480 or more): "after position N", N the
+##     window's width (478 or 479).
+## A label rather than a number for a column outside the window, so that no
+## message can show a frame column as if it were a barcode position.
+## .malavi_barcode_position() above is the conversion it rests on.
+## Vectorized. A missing value gives NA; a value that is not a whole number is
+## refused, since a fractional column is a bug in the caller.
+.malavi_position_label <- function(frame_column, window_first) {
+  window_first <- .malavi_check_window_first(window_first)
+  width <- .malavi_window_width(window_first)
+  if (is.logical(frame_column) && all(is.na(frame_column))) {
+    frame_column <- as.numeric(frame_column)   # a bare NA is a missing value
+  }
+  if (!is.numeric(frame_column) ||
+      any(!is.na(frame_column) & frame_column != round(frame_column))) {
+    stop("A frame column must be a whole number; got ",
+         paste(deparse(frame_column), collapse = " "), ".", call. = FALSE)
+  }
+  labels <- rep(NA_character_, length(frame_column))
+  known  <- !is.na(frame_column)
+  inside <- known & frame_column >= window_first & frame_column <= .MALAVI_FRAME_WIDTH
+  before <- known & frame_column < window_first
+  after  <- known & frame_column > .MALAVI_FRAME_WIDTH
+  labels[inside] <- as.character(.malavi_barcode_position(frame_column[inside],
+                                                          window_first))
+  labels[before] <- "before position 1"
+  labels[after]  <- paste0("after position ", width)
+  labels
+}
+
+## A run of frame columns first_column-last_column in words, as the barcode
+## positions it covers: "barcode positions a-b" for the part of the run inside
+## the window (a and b from .malavi_position_label()), or, for a run wholly
+## outside the window, "before the barcode" / "past the end of the barcode".
+## Columns of the run that lie outside the window are left out of the numbers;
+## the caller says separately when they matter (frame_to_malavi() warns that
+## frame column 1 is cut). Used by messages that name a frame-column span.
+.malavi_barcode_span_words <- function(first_column, last_column, window_first) {
+  ## One run only: both ends single, known whole numbers.
+  stopifnot(length(first_column) == 1, length(last_column) == 1,
+            !is.na(first_column), !is.na(last_column))
+  window_first <- .malavi_check_window_first(window_first)
+  start <- max(first_column, window_first)
+  stop_at <- min(last_column, .MALAVI_FRAME_WIDTH)
+  if (start > stop_at) {
+    if (last_column < window_first) return("before the barcode")
+    return("past the end of the barcode")
+  }
+  paste0("barcode positions ", .malavi_position_label(start, window_first), "-",
+         .malavi_position_label(stop_at, window_first))
 }
 
 ## ---- the release-build sanity gate ------------------------------------------

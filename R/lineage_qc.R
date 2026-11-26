@@ -46,7 +46,9 @@
 #'   column of the alignment):
 #'   \describe{
 #'     \item{\code{position}}{the site's index along the barcode, i.e. its 1-based
-#'       column number in the alignment (1 = first aligned base).}
+#'       column number in the alignment (1 = first aligned base). For a
+#'       479-column release that is the frame position (1-479); for a release cut
+#'       to the 478 bp barcode it is the barcode position (1-478).}
 #'     \item{\code{codon_position}}{where the site falls within its codon: 1, 2,
 #'       or 3. In a 479-column alignment reading frame 1 starts at position 1
 #'       (position 1 -> 1, 2 -> 2, 3 -> 3, 4 -> 1, ...). In the 478-column
@@ -186,8 +188,9 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #'     alignment and was placed into it before screening, with the uncovered
 #'     positions scored as unknown rather than as differences. A partial barcode is
 #'     ordinary -- most MalAvi lineages cover only part of the window -- so this
-#'     records what was done, not a fault. The message gives the frame position it was
-#'     placed at. A query that cannot be placed convincingly, or one LONGER than the
+#'     records what was done, not a fault. The message gives the position it was
+#'     placed at, a column of the reference alignment: a frame position 1-479 for
+#'     a 479-column reference, a barcode position 1-478 for the 478 bp barcode. A query that cannot be placed convincingly, or one LONGER than the
 #'     window, is still \code{invalid_sequence}.}
 #'   \item{\code{possible_frame_shift_check_padding}}{the query has stop codons in
 #'     the barcode's reading frame (frame 1) but none in one of the frames one or
@@ -300,7 +303,9 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #'       their distances.}
 #'     \item{\code{mutations}}{one row per difference from the nearest lineage,
 #'       annotated with codon position, amino-acid change, transition/transversion,
-#'       and whether the query base is seen at that site in MalAvi.}
+#'       and whether the query base is seen at that site in MalAvi. Its
+#'       \code{position} is the column of the reference alignment, so in the
+#'       478 bp barcode it is the barcode position (1-478).}
 #'   }
 #'   With \code{details = TRUE} the list also holds \code{translation},
 #'   \code{site_profile_score}, and \code{chimera}. A \code{message} element is
@@ -435,7 +440,10 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
       query  <- paste(qchars, collapse = "")
       flags  <- c(flags, "placed_in_malavi_frame")
       ## "frame position" for a 479-column reference, as before; "position" for
-      ## the 478 bp barcode, whose positions are numbered 1-478
+      ## the 478 bp barcode, whose positions are numbered 1-478. lead + 1 is a
+      ## column of the reference alignment, not a frame column, so it is already
+      ## the number to show (barcode position lead + 1 at window 2) and does not
+      ## go through .malavi_position_label() (R/window.R).
       placement_message <- paste0(
         "The query is ", query_length, " bp and was placed at ",
         .malavi_position_word(window_first), " ",
@@ -700,12 +708,15 @@ print.malavi_lineage_qc <- function(x, ...) {
     ## 1. lineage_qc() stamps window_first only when it is not 1 (absent means
     ## 1), so a result at window 1 prints exactly as it did in version 1.3.4.
     ## The line uses the package's wording for the window (R/window.R):
-    ## "the 478 bp barcode", "frame columns 2-479".
+    ## "the 478 bp barcode", "frame columns 2-479". The positions the window's
+    ## first and last frame columns are shown as come from the package's one
+    ## display function, .malavi_position_label(): "positions 1-478".
     window_first <- meta$window_first
     if (!is.null(window_first) && !identical(as.integer(window_first), 1L)) {
       cat("  barcode window:      frame columns ", window_first, "-",
           .MALAVI_FRAME_WIDTH, " (the ", .malavi_window_phrase(window_first),
-          ", positions 1-", .malavi_window_width(window_first), ")\n", sep = "")
+          ", positions ", .malavi_position_label(window_first, window_first), "-",
+          .malavi_position_label(.MALAVI_FRAME_WIDTH, window_first), ")\n", sep = "")
     }
   }
   cat("\nFlags:\n")
