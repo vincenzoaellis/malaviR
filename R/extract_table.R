@@ -29,7 +29,7 @@
 #'   \item{\code{"Removed Records"}}{lineages removed from the database and the
 #'     records that cited them (\code{removed_records}). A Lineage History
 #'     \code{removed} row points to it. For a bundled release without the table
-#'     it is returned with no rows and no columns.}
+#'     it is returned with no rows and its 37 columns.}
 #'   \item{\code{"Table of Lineage Names"}}{other names a lineage has been
 #'     published under, with the reference (\code{lineage_names}). For a bundled
 #'     release without the table it is returned with no rows and the columns
@@ -38,6 +38,7 @@
 #' An empty table returned for a release that does not carry it has the
 #' attribute \code{"malavi_absent"} set to \code{TRUE}. \code{table = "all"}
 #' includes these two tables only when the release carries them.
+#' In these two tables, as in the others, a blank cell is \code{NA}.
 #' Either the descriptive name above or its short \code{snake_case} key may be
 #' supplied.
 #'
@@ -184,16 +185,41 @@ extract_table <- function(table = "Hosts and Sites Table", version = "latest") {
 ##
 ## Removed Records and the Table of Lineage Names are new in the edition that
 ## cuts the barcode to 478 bp. A bundle that predates them returns an empty table
-## (attribute "malavi_absent" = TRUE). The columns of Removed Records are not
-## fixed until that edition is built, so its empty form has no columns; the
-## Table of Lineage Names has the three columns the MalAvi website's table of
-## the same name has always had.
+## (attribute "malavi_absent" = TRUE) with the table's columns: the 37 columns of
+## Removed Records as the release writes them, and the three columns the MalAvi
+## website's Table of Lineage Names has always had. data-raw/process_release.R
+## reads both tables from a release ZIP (R/release_files.R).
 
 ## The keys of the later tables, in the order "all" lists them.
 .malavi_later_table_keys <- c("removed_records", "lineage_names")
 
-## The columns of an empty Table of Lineage Names.
+## The columns of the Table of Lineage Names.
 .malavi_lineage_names_columns <- c("LINEAGE_NAME", "ALT_NAME", "REFERENCE_NAME")
+
+## The 37 columns of Removed Records, in the release's order. RECORD_TYPE says
+## which table a row came from (lineage, host_record, vector_record,
+## alternative_name, morphospecies, genomic_resource); every other column means
+## what it means in that table, and is empty where it does not apply.
+.malavi_removed_records_columns <- c(
+  "LINEAGE_NAME", "RECORD_TYPE", "RELEASE", "ORIGINAL_RECORD_ID",
+  ## the lineage row
+  "GENBANK_ACC", "SEQ_LENGTH", "GENUS_NAME", "SPECIES_NAME",
+  ## host records (GENUS_NAME and SPECIES_NAME above are the host's here)
+  "ALT_NAME", "PARASITE_GENUS", "ORDER_NAME", "FAMILY_NAME",
+  "SUB_SPECIES_NAME", "HOST_STATUS", "HOST_AGE", "HOST_ENVIRONMENT",
+  "CONTINENT_NAME", "COUNTRY_NAME", "COUNTRY_REGION_NAME", "SITE_NAME",
+  "SITE_COORDINATES", "NUMBER_FOUND", "NUMBER_TESTED",
+  ## vector records
+  "VECTOR_SPECIES", "VECTOR_METHOD",
+  ## morphospecies links
+  "MORPHOLOGY_COMMENT",
+  ## genome rows
+  "RESOURCE_TYPE", "ACCESSION", "DATABASE", "LENGTH_BP", "DESCRIPTION",
+  "HOST_SPECIES", "DOI", "NOTES",
+  ## shared by several kinds
+  "REFERENCE_NAME", "COMMENT",
+  ## the lineage's sequence, last
+  "SEQUENCE")
 
 ## Which later tables a bundle (the list read from malavi_db_<date>.rds) carries.
 .malavi_later_tables_present <- function(db) {
@@ -213,7 +239,9 @@ extract_table <- function(table = "Hosts and Sites Table", version = "latest") {
 ## Give a bundle every later table: the bundle's own when present, the empty
 ## shape when not.
 .malavi_fill_later_tables <- function(db) {
-  if (is.null(db$removed_records)) db$removed_records <- .malavi_empty_table(character(0))
+  if (is.null(db$removed_records)) {
+    db$removed_records <- .malavi_empty_table(.malavi_removed_records_columns)
+  }
   if (is.null(db$lineage_names)) {
     db$lineage_names <- .malavi_empty_table(.malavi_lineage_names_columns)
   }

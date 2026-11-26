@@ -10,8 +10,10 @@
 ##   3. Commit the new inst/extdata/*.rds (+ the archived zip) and push.
 ##
 ## A release zip contains one folder with 5 .xlsx tables + 1 .fas alignment, all
-## stamped with the release date. This script writes two files per release:
-##   inst/extdata/malavi_db_<date>.rds    — list of 5 tables + alignment (DNAbin)
+## stamped with the release date (from 2026-09-25 also LineageHistory and
+## GenomicResources; from the edition after 2026-09-15 also RemovedRecords and
+## LineageNames). This script writes two files per release:
+##   inst/extdata/malavi_db_<date>.rds    — list of the tables + alignment (DNAbin)
 ##   inst/extdata/malavi_blast_<date>.rds — list(db = ungapped DNAStringSet,
 ##                                               index = DECIPHER InvertedIndex)
 ##
@@ -49,14 +51,20 @@ if (length(args) >= 1) {
   zip_path <- zips[order(basename(zips), decreasing = TRUE)][1]  # newest by date in name
 }
 date_tag <- sub("^MalAvi_(.*)\\.zip$", "\\1", basename(zip_path))
+## The tag becomes a folder name below, so it must be a real calendar date.
+if (!grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", date_tag) || is.na(as.Date(date_tag, "%Y-%m-%d"))) {
+  stop("The release zip name must be MalAvi_YYYY-MM-DD.zip; got ", basename(zip_path))
+}
 message("Release zip : ", basename(zip_path))
 message("Date tag    : ", date_tag)
 
 ## --- extract to a temp dir ----------------------------------------------------
-tmp <- file.path(tempdir(), paste0("malavi_", date_tag))
-unlink(tmp, recursive = TRUE); dir.create(tmp, recursive = TRUE)
-utils::unzip(zip_path, exdir = tmp)
-files <- list.files(tmp, recursive = TRUE, full.names = TRUE)
+## (the unpacking is a package helper, R/release_files.R, so a test can run it)
+release_files_env <- new.env()
+for (f in c("R/extract_table.R", "R/release_files.R")) {
+  sys.source(file.path(repo, f), envir = release_files_env)
+}
+files <- release_files_env$.malavi_unpack_release(zip_path, date_tag)
 
 ## helper: find the one file whose name starts with a given prefix
 pick <- function(prefix, ext) {
@@ -77,8 +85,12 @@ tables <- list(
 ## The Lineage History table ships from the 2026-09-25 format on. A release ZIP
 ## without it (every one before that) gets the empty, correctly shaped table, so
 ## the bundle always has the element and extract_table() never has to guess.
-history_file <- grep("/LineageHistory.*\\.xlsx$", files, value = TRUE, ignore.case = TRUE)
-if (length(history_file) == 1) {
+## Found as the later tables are (R/release_files.R): exactly
+## LineageHistory_<YYYY-MM-DD>.xlsx; two such files stop, and so does none in a
+## release dated 2026-09-25 or later (.malavi_first_edition_by_prefix).
+history_file <- release_files_env$.malavi_release_file_or_null(files, "LineageHistory",
+                                                               date_tag)
+if (!is.null(history_file)) {
   tables$lineage_history <- readxl::read_excel(history_file,
                                                col_types = "text")
 } else {
@@ -89,9 +101,11 @@ if (length(history_file) == 1) {
     setNames(replicate(length(history_cols), character(0), simplify = FALSE), history_cols),
     stringsAsFactors = FALSE)
 }
-## The Genomic Resources table, likewise (release format since 2026-09-25).
-genomic_file <- grep("/GenomicResources.*\\.xlsx$", files, value = TRUE, ignore.case = TRUE)
-if (length(genomic_file) == 1) {
+## The Genomic Resources table, likewise (release format since 2026-09-25; none
+## in a release dated 2026-09-25 or later stops).
+genomic_file <- release_files_env$.malavi_release_file_or_null(files, "GenomicResources",
+                                                               date_tag)
+if (!is.null(genomic_file)) {
   tables$genomic_resources <- readxl::read_excel(genomic_file, col_types = "text")
 } else {
   message("  (no GenomicResources table in this release; bundling it empty)")
@@ -101,6 +115,14 @@ if (length(genomic_file) == 1) {
     setNames(replicate(length(genomic_cols), character(0), simplify = FALSE), genomic_cols),
     stringsAsFactors = FALSE)
 }
+## Removed Records and the Table of Lineage Names (release format of the edition
+## after 2026-09-15). Read by the package's own helpers (R/release_files.R), every
+## cell as text, the header checked against the columns extract_table() knows.
+## A release without the files (every one up to 2026-09-15) does not bundle them,
+## so extract_table() returns them empty and marked absent; a release dated
+## 2026-09-16 or later without them is refused.
+tables <- release_files_env$.malavi_add_later_tables(tables, files, date_tag)
+
 tables <- lapply(tables, as.data.frame)  # plain data.frames, not tibbles
 for (nm in names(tables)) message(sprintf("  %-22s %d rows x %d cols",
                                           nm, nrow(tables[[nm]]), ncol(tables[[nm]])))
@@ -113,25 +135,12 @@ for (nm in names(tables)) message(sprintf("  %-22s %d rows x %d cols",
 ## column-1 name scattered across many columns. The signature is mechanism-bound:
 ## the bogus value always equals names(df)[1]. We map those cells back to NA, and
 ## report what we changed so that a *new* kind of malformation in a future
-## release is noticed here, before anything is shipped.
-##
-## scan_artifact(): count, per column, cells equal to the table's first-column
-## name (the artifact value). Returns a named integer vector.
-scan_artifact <- function(df) {
-  col1 <- names(df)[1]
-  vapply(df, function(col) sum(col == col1, na.rm = TRUE), integer(1))
-}
-## strip_artifact(): set those cells to NA (character columns only).
-strip_artifact <- function(df) {
-  col1 <- names(df)[1]
-  for (j in seq_along(df)) {
-    if (is.character(df[[j]])) {
-      hit <- !is.na(df[[j]]) & df[[j]] == col1
-      df[[j]][hit] <- NA
-    }
-  }
-  df
-}
+## release is noticed here, before anything is shipped. The helpers are the
+## package's own (R/release_files.R), so the rule is tested:
+##   .malavi_scan_artifact(): count, per column, cells equal to the table's
+##     first-column name (the artifact value).
+##   .malavi_strip_artifact(df): set those cells to NA (character columns only).
+scan_artifact <- release_files_env$.malavi_scan_artifact
 
 message("Scanning tables for the blank-cell export artifact...")
 for (nm in names(tables)) {
@@ -140,7 +149,7 @@ for (nm in names(tables)) {
   if (n > 0) {
     message(sprintf("  %-22s %d artifact cell(s) -> NA  [cols: %s]",
                     nm, n, paste(names(before)[before > 0], collapse = ", ")))
-    tables[[nm]] <- strip_artifact(tables[[nm]])
+    tables[[nm]] <- release_files_env$.malavi_strip_artifact(tables[[nm]])
   } else {
     message(sprintf("  %-22s clean", nm))
   }

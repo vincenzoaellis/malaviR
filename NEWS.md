@@ -38,7 +38,8 @@ whole frame, 1-478 for a release cut to the barcode.
 - `extract_table()` reads two further tables when the bundled release carries them,
   `"Removed Records"` (`removed_records`) and `"Table of Lineage Names"`
   (`lineage_names`). For a release without them it returns an empty table with the
-  attribute `malavi_absent`, and `extract_table("all")` lists them only when present.
+  attribute `malavi_absent` and the table's columns (37 for Removed Records, 3 for the
+  Table of Lineage Names), and `extract_table("all")` lists them only when present.
 - The `malavi_issues()` check "Lineage history names that do not resolve" follows each
   name through later renames, merges and removals, so a name that a later merge or removal
   takes further resolves, while a name renamed to itself or a chain of names that loops
@@ -47,7 +48,17 @@ whole frame, 1-478 for a release cut to the barcode.
 - `data-raw/process_release.R` records the window from the width of the release FASTA
   (479 or 478; any other width is refused), refuses an alignment that does not translate
   in that window's reading frame (a 478-column FASTA cut at the wrong end of the frame),
-  and sizes the BLAST index to the width.
+  and sizes the BLAST index to the width. It reads `RemovedRecords_<date>.xlsx` and
+  `LineageNames_<date>.xlsx` when the release carries them, every cell as text, and refuses
+  a file whose columns differ from the table's (or that has no header row); a blank
+  cell in either table is `NA`, as in every other table; a release dated 2026-09-16 or
+  later without either file is refused. These two files and the `LineageHistory` and
+  `GenomicResources` files are found by their exact name, `<Prefix>_<YYYY-MM-DD>.xlsx`, so
+  a file whose name only starts with the prefix is not read; two such files are refused.
+  Each file is required from its own first date: `RemovedRecords` and `LineageNames` from
+  2026-09-16, `LineageHistory` and `GenomicResources` from 2026-09-25, the date the release
+  format gained them. A ZIP whose date tag is not a `YYYY-MM-DD` date, or from which
+  nothing unpacks, is refused.
 
 The bundled data are unchanged (release 2026-09-15). With them every function returns
 what version 1.3.4 returned when called on the bundled alignment or on a supplied
@@ -74,9 +85,9 @@ returns it empty, with its eleven columns, so code written against it runs on ev
 `lineage_history`) returns what changed about a lineage name and when: `sequence_updated`
 (the name kept, the stored sequence replaced by a more complete one), `renamed`,
 `merged_into` and `removed`, each with the old and new name and sequence, the date, the
-reason, the source and the release it first appeared in. It follows the curators' decision
-of 2026-09-24 that a partial lineage completed by a full sequence keeps its old name, and
-that no name is changed without a public record of the change. A bundled release that predates the table
+reason, the source and the release it first appeared in. It follows the rule of 2026-09-24
+that a partial lineage completed by a full sequence keeps its old name, and that no name is
+changed without a public record of the change. A bundled release that predates the table
 returns it empty, with its ten columns, so code written against it runs on every release.
 
 **`lineage_history_map(names)`** follows names from an older analysis forward through that

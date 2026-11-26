@@ -23,7 +23,8 @@ Suggests:
     clootl,
     DECIPHER (>= 3.0),
     readxl,
-    testthat
+    testthat,
+    writexl
 RoxygenNote: 7.3.1
 URL: https://github.com/vincenzoaellis/malaviR
 BugReports: https://github.com/vincenzoaellis/malaviR/issues

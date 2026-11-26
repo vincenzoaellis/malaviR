@@ -49,7 +49,7 @@ Two more tables are read when the bundled release carries them:
   \item{\code{"Removed Records"}}{lineages removed from the database and the
     records that cited them (\code{removed_records}). A Lineage History
     \code{removed} row points to it. For a bundled release without the table
-    it is returned with no rows and no columns.}
+    it is returned with no rows and its 37 columns.}
   \item{\code{"Table of Lineage Names"}}{other names a lineage has been
     published under, with the reference (\code{lineage_names}). For a bundled
     release without the table it is returned with no rows and the columns
@@ -58,6 +58,7 @@ Two more tables are read when the bundled release carries them:
 An empty table returned for a release that does not carry it has the
 attribute \code{"malavi_absent"} set to \code{TRUE}. \code{table = "all"}
 includes these two tables only when the release carries them.
+In these two tables, as in the others, a blank cell is \code{NA}.
 Either the descriptive name above or its short \code{snake_case} key may be
 supplied.
 
