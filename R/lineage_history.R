@@ -79,7 +79,8 @@ lineage_history_map <- function(names, version = "latest") {
 ##   outcome      "stopped" (a name with no further moving row), "removed" (the
 ##                chain ends in a removal row) or "cycle" (the walk came back to
 ##                a name already visited: a self-reference or a loop);
-##   trail        the steps taken, one "OLD EVENT NEW" string each;
+##   trail        the steps taken, one "OLD EVENT NEW" string each ("OLD removed"
+##                for a removal);
 ##   final_event  the EVENT of the last row followed (NA if none).
 ## Used by lineage_history_map() and by the malavi_issues() check that history
 ## names resolve.
@@ -100,7 +101,9 @@ lineage_history_map <- function(names, version = "latest") {
     }
     seen  <- c(seen, here)
     row   <- moving[match(here, moving$OLD_NAME), ]
-    trail <- c(trail, paste(here, row$EVENT, row$NEW_NAME))
+    ## a removal row has no NEW_NAME
+    trail <- c(trail, if (is.na(row$NEW_NAME)) paste(here, row$EVENT) else
+      paste(here, row$EVENT, row$NEW_NAME))
     final_event <- row$EVENT
     ## a removal ends the chain: the name no longer leads to a lineage
     if (row$EVENT == "removed") {

@@ -34,3 +34,21 @@ test_that("the walk itself follows renames, merges and removals", {
       expect_equal(res$trail[3], "T01 removed ")
     })
 })
+
+test_that("the trail of a removed lineage ends at the removal", {
+  ## a blank NEW_NAME is NA in a release table
+  moving <- data.frame(EVENT = c("renamed", "removed"), OLD_NAME = c("T00", "T01"),
+                       NEW_NAME = c("T01", NA), stringsAsFactors = FALSE)
+  walk <- malaviR:::.malavi_history_walk("T00", moving)
+  expect_identical(walk$outcome, "removed")
+  expect_identical(walk$trail, c("T00 renamed T01", "T01 removed"))
+})
+
+test_that("no trail in the bundled release ends in NA", {
+  history <- extract_table("Lineage History")
+  removed <- history$OLD_NAME[history$EVENT == "removed"]
+  map <- lineage_history_map(removed)
+  expect_equal(nrow(map), length(removed))
+  expect_false(any(grepl("NA$", map$trail)))
+  expect_identical(map$trail, paste(removed, "removed", recycle0 = TRUE))
+})
