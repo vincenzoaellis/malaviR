@@ -55,8 +55,9 @@
 #'   lineage name (\code{"SGS1"}) or as the full sequence name in the alignment
 #'   (\code{"P_SGS1_Plasmodium_relictum"}). For each synonymy group containing one
 #'   of these, that lineage is kept; an error is raised if a single group contains
-#'   more than one of them. A name that is not in the alignment is ignored, with a
-#'   warning.
+#'   more than one of them. A lineage name carried by two identical sequences (one
+#'   per morphospecies) is such a case: give the full sequence name instead. A name
+#'   that is not in the alignment is ignored, with a warning.
 #' @return A list with elements:
 #'   \describe{
 #'     \item{\code{synonymies}}{a \code{data.frame}, one row per lineage in a

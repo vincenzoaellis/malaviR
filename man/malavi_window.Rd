@@ -24,8 +24,8 @@ release contains, and where the reading frame starts in it.
 \details{
 The MalAvi barcode frame is 479 columns long (cyt \emph{b} gene positions
 235-713), and translation in reading frame 1 starts at its first column.
-Releases up to 2026-09-15 contain the whole frame. From the next edition a
-release contains frame columns 2-479, a 478 bp barcode whose positions are
+Releases up to 2026-09-15 contain the whole frame. Later releases contain
+frame columns 2-479, a 478 bp barcode whose positions are
 numbered 1-478: the first frame column is the last base of the forward primer.
 Because that removes one base from the start, the first complete codon then
 begins at barcode position 3, and barcode position \code{p} has codon

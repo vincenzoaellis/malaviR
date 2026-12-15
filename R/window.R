@@ -7,8 +7,8 @@
 ##     frame 1 starts at frame column 1, so frame column 1 is codon position 1.
 ##     The frame is a fixed property of the barcode and is never a setting.
 ##   * The WINDOW is the part of the frame a release ships. Releases up to
-##     2026-09-15 ship the whole frame (window_first = 1, 479 columns). From the
-##     next edition the window is frame columns 2-479 (window_first = 2, 478
+##     2026-09-15 ship the whole frame (window_first = 1, 479 columns). In later
+##     releases the window is frame columns 2-479 (window_first = 2, 478
 ##     columns, numbered 1-478): frame column 1 is the last base of the forward
 ##     primer and is no longer part of the barcode.
 ##
@@ -407,8 +407,8 @@
 #'
 #' The MalAvi barcode frame is 479 columns long (cyt \emph{b} gene positions
 #' 235-713), and translation in reading frame 1 starts at its first column.
-#' Releases up to 2026-09-15 contain the whole frame. From the next edition a
-#' release contains frame columns 2-479, a 478 bp barcode whose positions are
+#' Releases up to 2026-09-15 contain the whole frame. Later releases contain
+#' frame columns 2-479, a 478 bp barcode whose positions are
 #' numbered 1-478: the first frame column is the last base of the forward primer.
 #' Because that removes one base from the start, the first complete codon then
 #' begins at barcode position 3, and barcode position \code{p} has codon

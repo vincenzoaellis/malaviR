@@ -29,8 +29,9 @@ sequence (ties broken alphabetically); \code{"random"} keeps one at random
 lineage name (\code{"SGS1"}) or as the full sequence name in the alignment
 (\code{"P_SGS1_Plasmodium_relictum"}). For each synonymy group containing one
 of these, that lineage is kept; an error is raised if a single group contains
-more than one of them. A name that is not in the alignment is ignored, with a
-warning.}
+more than one of them. A lineage name carried by two identical sequences (one
+per morphospecies) is such a case: give the full sequence name instead. A name
+that is not in the alignment is ignored, with a warning.}
 
 \item{version}{MalAvi release to use when \code{alignment} is \code{NULL}; a
 date string or \code{"latest"} (default).}

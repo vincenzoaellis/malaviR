@@ -434,19 +434,17 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
 
   ## A query SHORTER than the frame is placed into it and screened in full.
   ##
-  ## A partial barcode is the ordinary case, not an error: 3,340 of MalAvi's 5,368
-  ## lineages cover only part of the 479 bp window, and a primer-trimmed amplicon (478 or
-  ## 476 bp) or a one-primer read is exactly what a submitter sends. Until 2026-08-20 any
-  ## length but 479 returned `invalid_sequence` and skipped every sequence metric -- and
-  ## the reading-frame diagnosis written to explain that very situation sat below the gate,
-  ## unreachable. A curator screening a 478 bp candidate was told only "not 479", with no
-  ## distance to anything.
+  ## A partial barcode is the ordinary case, not an error: many MalAvi lineages cover
+  ## only part of the barcode window, and so do some primer-trimmed amplicons and most
+  ## one-primer reads. Until 2026-08-20 any length but the full one returned
+  ## `invalid_sequence` and skipped every sequence metric -- and the reading-frame
+  ## diagnosis written to explain that very situation sat below the gate, unreachable.
   ##
   ## The padded positions are scored as unknown, exactly as gaps in a reference are, so
   ## nothing is invented: the metrics simply cover fewer positions, and `n_comparable`
   ## records how many. Registration refuses rather than guessing when the query does not
   ## land convincingly, and a query LONGER than the frame is still returned invalid --
-  ## placing it would mean discarding real bases, which is a curator's decision.
+  ## placing it would mean discarding real bases.
   if (query_length < nrow(site_profile)) {
     placement <- .qc_register(.qc_code_vec(qchars), refcode)
     if (!is.null(placement)) {
