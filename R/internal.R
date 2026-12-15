@@ -621,8 +621,8 @@
 ## to a reference with 23 mismatches over only 133 comparable positions -- 82.7%
 ## identity, and that reference is the least-covered sequence in the bundled alignment.
 ## Its true nearest relative had 38 mismatches over 477 positions: 92.0% identity, and
-## the clade the lineage actually belongs to. Reporting the first as "nearest" pointed a
-## curator at the wrong genus.
+## the clade the lineage actually belongs to. Reporting the first as "nearest" pointed
+## to the wrong genus.
 ##
 ## ENOUGH OVERLAP BEFORE A MATCH IS EVIDENCE (`exact`, `thin`). Distance uses pairwise
 ## deletion, so a position where either sequence is N or a gap is skipped rather than
@@ -1205,8 +1205,8 @@
 ## lands convincingly. `offset` is 0-based: the query's first base sits at frame position
 ## offset + 1.
 ##
-## Why this exists: 3,340 of MalAvi's 5,368 lineages cover only part of the 479 bp barcode,
-## so a partial query is the ordinary case rather than an error. Before this, lineage_qc()
+## Why this exists: many of MalAvi's lineages cover only part of the barcode, so a
+## partial query is the ordinary case rather than an error. Before this, lineage_qc()
 ## returned `invalid_sequence` for any length but 479 and skipped every sequence metric --
 ## including the reading-frame diagnosis that exists to explain exactly that situation,
 ## which sat below the gate and was unreachable. A primer-trimmed amplicon is 478 or 476 bp

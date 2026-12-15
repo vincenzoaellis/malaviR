@@ -5,8 +5,8 @@
 window below). Of the 5,550 lineage names of release 2026-09-15, 162 are merged into
 another lineage, 204 are removed, 53 keep their name with an updated sequence, and 5,131
 keep their name and sequence; 13 names are new. `lineage_history_map()` gives the current
-name of each (it covers all releases, so 69 of its 122 `sequence_updated` are from earlier
-ones).
+name of each. It covers the updates of all releases, so for these names it reports 122 as
+`sequence_updated`: the 53 of this release and 69 of earlier ones.
 
 - `extract_table()` returns nine tables for this release. Lineage History and Genomic
   Resources are filled for the first time; Removed Records and the Table of Lineage Names
