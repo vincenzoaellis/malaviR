@@ -24,7 +24,12 @@ own \code{species} without them, that recovery step is simply skipped.}
 \value{
 A list with two data frames:
   \describe{
-    \item{\code{key}}{one row per input species, with columns
+    \item{\code{key}}{one row per distinct input species, sorted by
+      \code{malavi_species}: repeated names give one row, \code{NA} and blank
+      names give none, and the rows are not in the order of \code{species}.
+      To add the result to your own table, join on \code{malavi_species} (for
+      example with \code{merge} or \code{match}) instead of binding the
+      columns. The columns are
       \code{malavi_species}, \code{ebird_species}, \code{ott_name},
       \code{order}, \code{family}, and \code{match_type} (one of
       \code{"manual"}, \code{"exact"}, \code{"synonym:IOC"},
