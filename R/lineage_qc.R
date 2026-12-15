@@ -207,6 +207,12 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #'     \code{moderately_divergent_from_known_lineages},
 #'     \code{highly_divergent_from_known_lineages}}{how far the query sits from the
 #'     nearest known lineage.}
+#'   \item{\code{N_lineages_identical_over_compared_positions}}{the query is an
+#'     exact match, but to N lineages rather than one: all of them agree with it
+#'     over the same number of positions (\code{n_comparable}), so the query cannot
+#'     tell them apart. \code{nearest_lineage} is only the first of them in the
+#'     alignment; \code{identical_lineages} in the result names them all. A partial
+#'     barcode often does this.}
 #'   \item{\code{matches_known_lineage_over_short_overlap}}{the query agrees with
 #'     a known lineage at every position the two can be compared at, but those
 #'     positions cover too little of the query (less than 60\% of its determined
@@ -238,7 +244,9 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #' }
 #'
 #' @param query A single candidate barcode as a character string. Whitespace is
-#'   stripped and the sequence is upper-cased.
+#'   stripped and the sequence is upper-cased. A \code{U} (RNA) is read as
+#'   \code{T}, with a message, and the query is flagged
+#'   \code{invalid_or_disallowed_characters}.
 #' @param reference Reference alignment of curated lineages: a \code{DNAbin}
 #'   alignment, a named character vector, or \code{NULL} (default) to use the
 #'   bundled MalAvi alignment for \code{version}.
@@ -258,7 +266,7 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #' @param allow_ambiguity If \code{FALSE} (default), gaps and IUPAC ambiguity
 #'   codes in the query are flagged.
 #' @param chimera_check Whether to run the sliding-window chimera screen
-#'   (default \code{TRUE}).
+#'   (default \code{TRUE}). It needs a reference of at least 120 columns.
 #' @param pseudocount Smoothing pseudocount passed to
 #'   \code{\link{build_malavi_site_profile}} when \code{site_profile} is
 #'   \code{NULL}.
@@ -307,6 +315,9 @@ build_malavi_site_profile <- function(reference = NULL, version = "latest",
 #'       \code{position} is the column of the reference alignment, so in the
 #'       478 bp barcode it is the barcode position (1-478).}
 #'   }
+#'   When the query is identical to more than one lineage over the same number of
+#'   positions, the list also holds \code{identical_lineages}, a character vector of
+#'   their sequence names.
 #'   With \code{details = TRUE} the list also holds \code{translation},
 #'   \code{site_profile_score}, and \code{chimera}. A \code{message} element is
 #'   present only when the query could not be screened (\code{invalid_sequence})
@@ -333,6 +344,7 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
          "(protozoan mitochondrial code), which is correct for haemosporidians.",
          call. = FALSE)
   }
+  .qc_check_one_sequence(query, "query")
 
   ## build (or reuse) the coded reference and its site profile once
   charmat   <- .qc_char_matrix(reference, version)
@@ -415,6 +427,10 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
   if (grepl("-", query, fixed = TRUE)) flags <- c(flags, "contains_gaps")
   if (grepl("N", query, fixed = TRUE)) flags <- c(flags, "contains_N")
   if (grepl("[RYSWKMBDHV]", query))    flags <- c(flags, "contains_ambiguity_codes")
+  ## an RNA sequence: flagged above, then read as DNA. Left as U, every T site would
+  ## count as unknown and the nearest lineage would rest on the other sites alone.
+  query  <- .qc_read_u_as_t(query)
+  qchars <- strsplit(query, "", fixed = TRUE)[[1]]
 
   ## A query SHORTER than the frame is placed into it and screened in full.
   ##
@@ -520,7 +536,8 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
 
   ## ---- nearest known lineage ----
   qcode   <- .qc_code_vec(qchars)
-  nearest <- .qc_nearest(qcode, refcode, ref_names, top_n = 5L)
+  ranked  <- .qc_nearest(qcode, refcode, ref_names, top_n = nrow(refcode))
+  nearest <- utils::head(ranked, 5L)
   min_distance   <- nearest$distance[1]
   min_comparable <- nearest$n_comparable[1]
 
@@ -533,6 +550,7 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
   ## positions -- or of none at all. `.qc_min_comparable()` is the same floor
   ## `.qc_nearest()` ranks by, so the flag agrees with the ordering that produced it.
   enough_comparable <- .qc_min_comparable(sum(qcode > 0L))
+  identical_lineages <- character(0)
   if (min_comparable == 0L) {
     ## Nothing was compared. The distance is not a number the user should act on,
     ## and neither is the lineage name attached to it: every reference tied at 0
@@ -545,6 +563,18 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
     flags <- c(flags, "matches_known_lineage_over_short_overlap")
   } else if (min_distance == 0) {
     flags <- c(flags, "exact_match_to_known_lineage")
+    ## A short query can be identical to several lineages over as many positions as
+    ## it is to the one reported. The order among them is only their order in the
+    ## alignment, so say how many there are. (One lineage can have two sequence
+    ## names in the alignment, one per morphospecies; it counts once.)
+    identical_lineages <- ranked$lineage[ranked$distance == 0 &
+                                           ranked$n_comparable == min_comparable]
+    identical_lineages <-
+      identical_lineages[!duplicated(.malavi_bare_name(identical_lineages))]
+    if (length(identical_lineages) > 1L) {
+      flags <- c(flags, paste0(length(identical_lineages),
+                               "_lineages_identical_over_compared_positions"))
+    }
   } else if (min_distance <= settings$near_known_distance) {
     flags <- c(flags, "near_known_lineage")
   } else if (min_distance <= settings$divergent_distance) {
@@ -658,6 +688,8 @@ lineage_qc <- function(query, reference = NULL, site_profile = NULL,
   result <- list(summary = summary, call = call,
                  flags = unique(flags), counts = counts,
                  nearest = nearest, mutations = mutations)
+  ## only present when more than one lineage is identical (see the nearest-lineage step)
+  if (length(identical_lineages) > 1L) result$identical_lineages <- identical_lineages
   ## only present when the frame diagnosis above found a stop-free frame
   ## Both messages can apply: a short query that was placed into the frame may also
   ## translate with stops. Placement comes first because it explains the shape of
@@ -687,6 +719,11 @@ print.malavi_lineage_qc <- function(x, ...) {
     cat("  nearest lineage:     ", s$nearest_lineage,
         "  (distance ", s$nearest_distance,
         " over ", s$n_comparable, " comparable positions)\n", sep = "")
+    if (!is.null(x$identical_lineages)) {
+      cat("                       one of ", length(x$identical_lineages),
+          " lineages identical to the query over these\n",
+          "                       positions; see $identical_lineages\n", sep = "")
+    }
     cat("  mutations vs nearest: ", s$n_mutations,
         "  (", s$n_nonsynonymous, " nonsynonymous, ",
         s$n_second_position_changes, " at 2nd codon position, ",

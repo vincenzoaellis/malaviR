@@ -18,6 +18,13 @@
 #' same \code{PercentMatch}, and see \code{\link{synonymy_report}} for why
 #' distinct MalAvi names can carry the same sequence.
 #'
+#' \code{PercentMatch} covers the aligned stretch, not the whole query. The
+#' alignment can leave out bases at either end of the query that do not match, so a
+#' query that differs from a lineage at its first base can still be reported at
+#' 100\%. A hit is identical to the query over its whole length only when
+#' \code{PercentMatch} is 100 and \code{AlignmentLength} equals the length of the
+#' query.
+#'
 #' \pkg{DECIPHER} (>= 3.0) and \pkg{Biostrings} are required and must be
 #' installed from Bioconductor:
 #' \code{BiocManager::install(c("DECIPHER", "Biostrings"))}. DECIPHER >= 3.0
@@ -25,6 +32,7 @@
 #'
 #' @param sequence A DNA sequence as a single character string. Whitespace and
 #'   gap (\code{-}) characters are removed; the sequence may be upper or lower case.
+#'   A \code{U} (RNA) is read as \code{T}, with a message.
 #' @param top_n Number of top hits to return (default 5).
 #' @param version MalAvi release to search, as a date string (e.g.
 #'   \code{"2026-03-23"}) or \code{"latest"} (default).
@@ -49,6 +57,7 @@
 #' }
 #' @export
 blast_malavi <- function(sequence, top_n = 5, version = "latest") {
+  .qc_check_one_sequence(sequence, "sequence")
 
   if (!requireNamespace("DECIPHER", quietly = TRUE) ||
       !requireNamespace("Biostrings", quietly = TRUE)) {
@@ -69,6 +78,7 @@ blast_malavi <- function(sequence, top_n = 5, version = "latest") {
   if (!grepl("^[ACGTNURYSWKMBDHV]+$", q)) {
     stop("Query contains invalid DNA characters.", call. = FALSE)
   }
+  q <- .qc_read_u_as_t(q)
   query <- Biostrings::DNAStringSet(q)
 
   ## SearchIndex() and AlignPairs() exist only in DECIPHER >= 3.0; look them up

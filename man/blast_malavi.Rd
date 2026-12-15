@@ -8,7 +8,8 @@ blast_malavi(sequence, top_n = 5, version = "latest")
 }
 \arguments{
 \item{sequence}{A DNA sequence as a single character string. Whitespace and
-gap (\code{-}) characters are removed; the sequence may be upper or lower case.}
+gap (\code{-}) characters are removed; the sequence may be upper or lower case.
+A \code{U} (RNA) is read as \code{T}, with a message.}
 
 \item{top_n}{Number of top hits to return (default 5).}
 
@@ -48,6 +49,13 @@ often identical to many lineages over its own length -- a 200 bp fragment of
 an arbitrary few of them. Raise \code{top_n} when the top hits all report the
 same \code{PercentMatch}, and see \code{\link{synonymy_report}} for why
 distinct MalAvi names can carry the same sequence.
+
+\code{PercentMatch} covers the aligned stretch, not the whole query. The
+alignment can leave out bases at either end of the query that do not match, so a
+query that differs from a lineage at its first base can still be reported at
+100\%. A hit is identical to the query over its whole length only when
+\code{PercentMatch} is 100 and \code{AlignmentLength} equals the length of the
+query.
 
 \pkg{DECIPHER} (>= 3.0) and \pkg{Biostrings} are required and must be
 installed from Bioconductor:

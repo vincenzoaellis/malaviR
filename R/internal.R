@@ -501,6 +501,27 @@
 ## in place so callers can decide how to treat them.
 .qc_clean_seq <- function(x) toupper(gsub("\\s+", "", x))
 
+## Stop unless `x` is one sequence. lineage_qc() and blast_malavi() take one query per
+## call. `arg` is the argument's name, for the message.
+.qc_check_one_sequence <- function(x, arg) {
+  if (length(x) != 1L) {
+    stop("`", arg, "` must be one sequence, as a single character string; got ",
+         length(x), " values. For several sequences, call the function once for ",
+         "each, for example with lapply().", call. = FALSE)
+  }
+  if (is.na(x)) {
+    stop("`", arg, "` is NA; it must be a sequence, as a single character string.",
+         call. = FALSE)
+  }
+}
+
+## Read the U of an (upper-case) RNA sequence as T, and say so.
+.qc_read_u_as_t <- function(x) {
+  if (!grepl("U", x, fixed = TRUE)) return(x)
+  message("The sequence contains U (RNA); each U is read as T.")
+  chartr("U", "T", x)
+}
+
 ## Resolve the `reference` argument to an upper-case character matrix (rows =
 ## sequences with names, cols = alignment positions). Accepts a DNAbin matrix,
 ## a named character vector of equal-length aligned strings, or NULL (in which
@@ -596,7 +617,7 @@
 ##
 ## RATE, not count (`rate`). Ordering on the raw mismatch count lets a reference that
 ## overlaps the query in few positions win simply by having less to disagree over.
-## Measured on a real submission (2026-08-20): a candidate lineage was reported nearest
+## Measured on 2026-08-20: a candidate lineage was reported nearest
 ## to a reference with 23 mismatches over only 133 comparable positions -- 82.7%
 ## identity, and that reference is the least-covered sequence in the bundled alignment.
 ## Its true nearest relative had 38 mismatches over 477 positions: 92.0% identity, and
@@ -1096,6 +1117,10 @@
                                min_segment = 60L, min_cover = 0.9) {
   L <- length(qcode)
   n <- nrow(refcode)
+  if (L < window) {
+    stop("The chimera screen needs a reference of at least ", window, " columns; this ",
+         "one has ", L, ". Set `chimera_check = FALSE`.", call. = FALSE)
+  }
 
   ## per-window nearest lineage, kept for the detail output and for parent_switches.
   ## It no longer takes part in the call -- see the note above.

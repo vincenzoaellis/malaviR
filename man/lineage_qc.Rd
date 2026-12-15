@@ -21,7 +21,9 @@ lineage_qc(
 }
 \arguments{
 \item{query}{A single candidate barcode as a character string. Whitespace is
-stripped and the sequence is upper-cased.}
+stripped and the sequence is upper-cased. A \code{U} (RNA) is read as
+\code{T}, with a message, and the query is flagged
+\code{invalid_or_disallowed_characters}.}
 
 \item{reference}{Reference alignment of curated lineages: a \code{DNAbin}
 alignment, a named character vector, or \code{NULL} (default) to use the
@@ -48,7 +50,7 @@ it, and one that still does not fit is reported as \code{invalid_sequence}.}
 codes in the query are flagged.}
 
 \item{chimera_check}{Whether to run the sliding-window chimera screen
-(default \code{TRUE}).}
+(default \code{TRUE}). It needs a reference of at least 120 columns.}
 
 \item{pseudocount}{Smoothing pseudocount passed to
 \code{\link{build_malavi_site_profile}} when \code{site_profile} is
@@ -99,8 +101,13 @@ An object of class \code{malavi_lineage_qc}: a list with
       their distances.}
     \item{\code{mutations}}{one row per difference from the nearest lineage,
       annotated with codon position, amino-acid change, transition/transversion,
-      and whether the query base is seen at that site in MalAvi.}
+      and whether the query base is seen at that site in MalAvi. Its
+      \code{position} is the column of the reference alignment, so in the
+      478 bp barcode it is the barcode position (1-478).}
   }
+  When the query is identical to more than one lineage over the same number of
+  positions, the list also holds \code{identical_lineages}, a character vector of
+  their sequence names.
   With \code{details = TRUE} the list also holds \code{translation},
   \code{site_profile_score}, and \code{chimera}. A \code{message} element is
   present only when the query could not be screened (\code{invalid_sequence})
@@ -214,8 +221,9 @@ you may see:
     alignment and was placed into it before screening, with the uncovered
     positions scored as unknown rather than as differences. A partial barcode is
     ordinary -- most MalAvi lineages cover only part of the window -- so this
-    records what was done, not a fault. The message gives the frame position it was
-    placed at. A query that cannot be placed convincingly, or one LONGER than the
+    records what was done, not a fault. The message gives the position it was
+    placed at, a column of the reference alignment: a frame position 1-479 for
+    a 479-column reference, a barcode position 1-478 for the 478 bp barcode. A query that cannot be placed convincingly, or one LONGER than the
     window, is still \code{invalid_sequence}.}
   \item{\code{possible_frame_shift_check_padding}}{the query has stop codons in
     the barcode's reading frame (frame 1) but none in one of the frames one or
@@ -232,6 +240,12 @@ you may see:
     \code{moderately_divergent_from_known_lineages},
     \code{highly_divergent_from_known_lineages}}{how far the query sits from the
     nearest known lineage.}
+  \item{\code{N_lineages_identical_over_compared_positions}}{the query is an
+    exact match, but to N lineages rather than one: all of them agree with it
+    over the same number of positions (\code{n_comparable}), so the query cannot
+    tell them apart. \code{nearest_lineage} is only the first of them in the
+    alignment; \code{identical_lineages} in the result names them all. A partial
+    barcode often does this.}
   \item{\code{matches_known_lineage_over_short_overlap}}{the query agrees with
     a known lineage at every position the two can be compared at, but those
     positions cover too little of the query (less than 60\% of its determined
