@@ -252,7 +252,7 @@ test_that("a lineage already in the reference always matches itself (documented 
 })
 
 test_that("the nearest lineage is ranked by rate of mismatch, not by count", {
-  ## Measured on a real submission, 2026-08-20: a candidate was reported nearest to a
+  ## Measured on 2026-08-20: a candidate was reported nearest to a
   ## reference with 23 mismatches over only 133 comparable positions (82.7% identity, and
   ## the least-covered sequence in the alignment), ahead of its true relative at 38
   ## mismatches over 477 (92.0%). That named a Plasmodium as the closest relative of a
@@ -346,9 +346,8 @@ test_that("the overlap floor scales with the query, so it still bites on a parti
 
 test_that("a partial barcode is placed into the frame and screened, not rejected", {
   ## Until 2026-08-20 any length but 479 returned invalid_sequence with every metric NA.
-  ## 3,340 of MalAvi's 5,368 lineages cover only part of the window, and a primer-trimmed
-  ## amplicon or a one-primer read is what submitters actually send -- so the function
-  ## could not screen the majority of real submissions. Worse, a partial read of a lineage
+  ## Many MalAvi lineages cover only part of the window, and so do many one-primer reads
+  ## and primer-trimmed amplicons, none of which could be screened. Worse, a partial read of a lineage
   ## MalAvi ALREADY HOLDS came back invalid rather than as an exact match, which is the
   ## one outcome lineage_qc exists to prevent.
   aln  <- frozen_alignment()
@@ -397,7 +396,7 @@ test_that("a sequence that cannot be placed is still invalid_sequence", {
 })
 
 test_that("a query longer than the frame is not placed", {
-  ## Placing it would mean discarding real bases, which is a curator's decision.
+  ## Placing it would mean discarding real bases.
   aln  <- extract_alignment()
   full <- toupper(paste(as.character(aln[1, ]), collapse = ""))
   qc <- lineage_qc(paste0(full, "ACGTACGTAC"))
@@ -591,17 +590,24 @@ test_that("a match to one lineage is not reported as several", {
 
 test_that("the number of identical lineages is right on the bundled release", {
   skip_on_cran()
-  ## the last 300 bases of SGS1, counted independently with the pairwise distances
+  ## the last 300 bases of SGS1. The expected lineages are counted here, column by column:
+  ## those with the same base as SGS1 in all 300
   aln   <- extract_alignment()
   width <- malavi_window()$width
   sgs1  <- toupper(paste(as.character(aln[clean_names(rownames(aln)) == "SGS1", ]),
                          collapse = ""))
   part  <- substr(sgs1, width - 299, width)
   qc    <- lineage_qc(part, chimera_check = FALSE)
-  d     <- pairwise_deletion_distance(paste0(strrep("N", width - 300), part))
-  same  <- d$lineage[d$distance == 0 & d$n_comparable == 300]
+  last_300 <- toupper(as.character(aln))[, (width - 299):width]
+  agree <- rep(0, nrow(last_300))
+  for (column in 1:300) {
+    agree <- agree + (last_300[, column] == substr(part, column, column))
+  }
+  ## a lineage with two sequence names counts once
+  same  <- unique(as.character(clean_names(rownames(aln)[agree == 300])))
   expect_gt(length(same), 1)
-  expect_setequal(qc$identical_lineages, same)
+  expect_length(qc$identical_lineages, length(same))
+  expect_setequal(as.character(clean_names(qc$identical_lineages)), same)
   expect_true(paste0(length(same), "_lineages_identical_over_compared_positions") %in% qc$flags)
 })
 
@@ -635,4 +641,19 @@ test_that("NA, several sequences and too short a reference give clear errors", {
   ## the chimera screen (on by default) slides a 120-column window
   expect_error(lineage_qc("atgtttgggccc", make_ref(), window_first = 1, expected_length = 12),
                "at least 120 columns; this one has 12. Set `chimera_check = FALSE`")
+})
+
+test_that("the chimera screen accepts a reference of 120 columns and refuses one of 119", {
+  ## three made-up sequences that differ at two positions each
+  base <- rep(c("a", "t", "g", "t", "t", "t", "g", "g", "a", "c", "c", "a"), 10)
+  ref  <- rbind(ref1 = base, ref2 = replace(base, c(30, 90), "c"),
+                ref3 = replace(base, c(33, 60), "c"))
+  screen <- function(width) {
+    lineage_qc(paste(base[1:width], collapse = ""), ape::as.DNAbin(ref[, 1:width]),
+               window_first = 1, expected_length = width)
+  }
+  qc <- screen(120)
+  expect_equal(qc$call, "known_lineage")
+  expect_equal(qc$summary$nearest_lineage, "ref1")
+  expect_error(screen(119), "at least 120 columns; this one has 119")
 })

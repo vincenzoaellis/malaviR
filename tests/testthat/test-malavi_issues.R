@@ -52,9 +52,10 @@ test_that("the text is derived from the release, not stored", {
   }
 })
 
-test_that("the morphospecies issue reads its species from the table", {
-  ## TUPHI01 is two morphospecies up to release 2026-09-15. In a release that lists
-  ## every lineage once the issue must not appear at all.
+## The morphospecies issue, checked against the Grand Lineage Summary that
+## malavi_issues() reads: one text naming every lineage listed more than once and its
+## species, and no text when there is none. Returns the text.
+expect_morphospecies_text <- function() {
   gls <- extract_table("Grand Lineage Summary")
   dup <- sort(unique(gls$LINEAGE_NAME[duplicated(gls$LINEAGE_NAME)]))
   capture.output(res <- malavi_issues())
@@ -70,6 +71,30 @@ test_that("the morphospecies issue reads its species from the table", {
                     grepl(sub("^(\\w)\\w+ ", "\\1. ", s), txt, fixed = TRUE),
                   info = paste(lin, "should name", s))
     }
+  }
+  txt
+}
+
+test_that("the morphospecies issue reads its species from the table", {
+  expect_morphospecies_text()
+})
+
+test_that("TUPHI01 of release 2026-09-15 is reported as two morphospecies", {
+  ## A later release lists TUPHI01 once. The fixture is the Grand Lineage Summary of
+  ## release 2026-09-15, cut to TUPHI01 (two rows) and the lineages before and after it.
+  frozen <- utils::read.csv(test_path("fixtures", "gls_TUPHI01_2026-09-15.csv"),
+                            colClasses = "character", na.strings = "")
+  bundle <- malaviR:::.malavi_load("latest")
+  bundle$grand_lineage_summary <- frozen
+  with_mocked_bindings(
+    .malavi_load = function(...) bundle,
+    txt <- expect_morphospecies_text())
+  expect_match(txt, "Lineage TUPHI01 is listed as two morphospecies")
+  expect_match(txt, "Haemoproteus minutus", fixed = TRUE)
+  expect_match(txt, "H. asymmetricus", fixed = TRUE)
+  ## the two lineages listed once are not in it
+  for (once in setdiff(frozen$LINEAGE_NAME, "TUPHI01")) {
+    expect_false(grepl(once, txt, fixed = TRUE))
   }
 })
 
@@ -288,25 +313,4 @@ test_that("the lineage-history check walks each chain and refuses loops", {
   expect_identical(check_rows(c("sequence_updated", "merged_into"),
                               c("DONE02", "DONE02"), c("DONE02", "MISSING01")),
                    c("DONE02 (sequence_updated)", "DONE02 (merged_into)"))
-})
-
-test_that("a lineage listed as two morphospecies is reported with both species", {
-  ## The case of TUPHI01 up to release 2026-09-15, on a made-up table: a later release
-  ## lists it once, and the test above then has nothing to check.
-  issues <- malaviR:::.malavi_issue_registry()
-  issue  <- Filter(function(i) i$title == "One lineage listed as more than one morphospecies",
-                   issues)[[1]]
-  ctx <- list(gls = data.frame(
-    LINEAGE_NAME = c("TEST01", "TEST02", "TEST02"),
-    SPECIES_NAME = c("Haemoproteus primus", "Haemoproteus minutus",
-                     "Haemoproteus asymmetricus"),
-    stringsAsFactors = FALSE))
-  affected <- issue$check(ctx)
-  expect_identical(affected, "TEST02")
-  txt <- issue$describe(affected, ctx)
-  expect_match(txt, "Lineage TEST02 is listed as two morphospecies")
-  expect_match(txt, "Haemoproteus minutus", fixed = TRUE)
-  expect_match(txt, "H. asymmetricus", fixed = TRUE)
-  ## a table with each lineage once has nothing to report
-  expect_length(issue$check(list(gls = ctx$gls[1:2, ])), 0)
 })

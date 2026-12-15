@@ -104,3 +104,12 @@ test_that("keep takes a lineage name or a full sequence name, and reports a name
   expect_error(clean_alignment(aln, keep = c("AAA01", "P_BBB01_Plasmodium_relictum")),
                "More than one 'keep' lineage")
 })
+
+test_that("keep matches the whole lineage name, not a part of it", {
+  ## AAA01 is the beginning of AAA010; all three sequences are identical
+  same <- strsplit("atcgatacc", "")[[1]]
+  aln  <- ape::as.DNAbin(rbind(P_BBB01 = same, P_AAA010 = same, P_AAA01 = same))
+  expect_identical(expect_silent(clean_alignment(aln, keep = "AAA01"))$kept, "P_AAA01")
+  expect_identical(expect_silent(clean_alignment(aln, keep = "AAA010"))$kept, "P_AAA010")
+  expect_warning(clean_alignment(aln, keep = "AAA0"), "not found in the alignment and ignored: AAA0")
+})

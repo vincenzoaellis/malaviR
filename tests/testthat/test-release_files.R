@@ -131,11 +131,12 @@ test_that("an absent Removed Records has its 37 columns", {
 
 test_that("the release alignment is found beside the second FASTA file of the release", {
   ## a made-up release folder: the folder itself is named MalAvi_<date>, so a match on
-  ## the whole path would take both FASTA files for MalAvi*.fas
+  ## the whole path would take both FASTA files for MalAvi*.fas. A file with MalAvi
+  ## later in its name is not the alignment either.
   folder <- file.path(tempfile("release_"), "MalAvi_2026-12-01")
   dir.create(folder, recursive = TRUE)
   files <- file.path(folder, c("MalAvi_2026-12-01.fas", "CytbExtended_2026-12-01.fas",
-                               "References_2026-12-01.xlsx"))
+                               "Other_MalAvi_x.fas", "References_2026-12-01.xlsx"))
   file.create(files)
   files <- list.files(dirname(folder), recursive = TRUE, full.names = TRUE)
   pick  <- malaviR:::.malavi_pick_release_file

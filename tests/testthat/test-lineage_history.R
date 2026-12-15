@@ -44,11 +44,22 @@ test_that("the trail of a removed lineage ends at the removal", {
   expect_identical(walk$trail, c("T00 renamed T01", "T01 removed"))
 })
 
-test_that("no trail in the bundled release ends in NA", {
-  history <- extract_table("Lineage History")
-  removed <- history$OLD_NAME[history$EVENT == "removed"]
-  map <- lineage_history_map(removed)
-  expect_equal(nrow(map), length(removed))
-  expect_false(any(grepl("NA$", map$trail)))
-  expect_identical(map$trail, paste(removed, "removed", recycle0 = TRUE))
+test_that("no trail ends in NA, in a made-up history and in the bundled release", {
+  expect_removals_end_there <- function(history) {
+    removed <- history$OLD_NAME[history$EVENT == "removed"]
+    map <- lineage_history_map(removed)
+    expect_equal(nrow(map), length(removed))
+    expect_false(any(grepl("NA$", map$trail)))
+    expect_identical(map$trail, sprintf("%s removed", removed))
+  }
+  ## made-up rows, because release 2026-09-15 has no history rows to check
+  made_up <- data.frame(EVENT = c("removed", "renamed", "removed"),
+                        OLD_NAME = c("T01", "T02", "T03"),
+                        NEW_NAME = c(NA, "T04", NA), stringsAsFactors = FALSE)
+  with_mocked_bindings(
+    extract_table = function(table, version = "latest") {
+      if (table == "Lineage History") made_up else data.frame(LINEAGE_NAME = "T04")
+    },
+    expect_removals_end_there(made_up))
+  expect_removals_end_there(extract_table("Lineage History"))
 })
