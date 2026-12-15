@@ -36,7 +36,7 @@ test_that("lineage_qc records genetic code, expected length, and version", {
   qc <- lineage_qc(seq)
   meta <- attr(qc, "malavi_meta")
   expect_equal(meta$genetic_code, 4)
-  expect_equal(meta$expected_length, 479)
+  expect_equal(meta$expected_length, malavi_window()$width)   # 479 or 478
   expect_equal(meta$malavi_version, malavi_version())
   ## print says what the numbers are and are not
   expect_output(print(qc), "counts, not a verdict")

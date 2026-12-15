@@ -132,7 +132,8 @@ test_that("a supplied reference without window_first is read by its width", {
 
 test_that("a 478-column reference is read in the barcode's frame on a 479-column bundle", {
   skip_on_cran()
-  skip_if(malavi_window()$window_first != 1L, "the bundle is not a window-1 bundle")
+  ## the bundled release is read as a window-1 release here, whatever it is
+  local_mocked_bindings(.malavi_window_first = function(version = "latest") 1L)
   frame <- complete_frame_matrix(40L)
   barcode <- as_sequences(cut_to_barcode(frame))
   ## the codon positions start at 2, as at window_first = 2, and a message says so

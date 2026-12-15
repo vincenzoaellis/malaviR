@@ -54,7 +54,7 @@ test_that("top_n = 1 returns the lineage the query came from", {
                          character(1)))
   ## complete, unambiguous sequences only: a partial one is identical to several
   ## other lineages over its shorter window, so "the" top hit is genuinely a tie
-  complete <- which(!grepl("[^ACGT]", seqs) & nchar(seqs) == 479L)
+  complete <- which(!grepl("[^ACGT]", seqs) & nchar(seqs) == malavi_window()$width)
   set.seed(42)
   for (i in sample(complete, 4)) {
     res <- blast_malavi(seqs[i], top_n = 1)
@@ -75,13 +75,27 @@ test_that("a query with an insertion still ranks its source lineage first, and t
   seqs <- toupper(vapply(seq_len(nrow(aln)),
                          function(i) paste(as.character(aln[i, ]), collapse = ""),
                          character(1)))
-  i    <- which(!grepl("[^ACGT]", seqs) & nchar(seqs) == 479L)[1]
+  i    <- which(!grepl("[^ACGT]", seqs) & nchar(seqs) == malavi_window()$width)[1]
   full <- seqs[i]
-  query <- paste0(substr(full, 1, 240), "ACG", substr(full, 241, 479))
+  query <- paste0(substr(full, 1, 240), "ACG", substr(full, 241, nchar(full)))
 
   res <- blast_malavi(query, top_n = 2)
   expect_identical(res$Lineage[1], rownames(aln)[i])
   expect_true(all(res$Matches + res$Mismatches + res$QueryGapLength +
                     res$ReferenceGapLength == res$AlignmentLength))
   expect_gt(res$ReferenceGapLength[1], 0)
+})
+
+test_that("blast_malavi refuses NA and a vector of sequences with a clear message", {
+  ## checked before DECIPHER is looked for, so this runs everywhere
+  expect_error(blast_malavi(NA), "`sequence` is NA")
+  expect_error(blast_malavi(c("ACGT", "ACGA")), "must be one sequence.*got 2 values")
+})
+
+test_that("an RNA sequence is searched as DNA", {
+  skip_if_not(has_decipher, "needs DECIPHER >= 3.0 and Biostrings")
+  aln <- extract_alignment()
+  dna <- toupper(gsub("-", "", paste(as.character(aln[1, ]), collapse = "")))
+  expect_message(from_rna <- blast_malavi(chartr("T", "U", dna), top_n = 3), "read as T")
+  expect_equal(from_rna, blast_malavi(dna, top_n = 3))
 })

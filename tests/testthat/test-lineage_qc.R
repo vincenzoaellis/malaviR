@@ -204,19 +204,21 @@ test_that("a real MalAvi lineage padded on the wrong end is diagnosed as shifted
   ## be rejected AND told why, rather than being reported as merely divergent.
   aln <- extract_alignment()
   ## use the first complete, unambiguous lineage: many MalAvi entries are partial
-  ## (gaps/Ns), and those would confound the frame reading
+  ## (gaps/Ns), and those would confound the frame reading. (In a release cut to the
+  ## 478 bp barcode the same mistake is made with a 477 bp read.)
+  width <- malavi_window()$width
   seqs <- toupper(apply(as.character(aln), 1, paste, collapse = ""))
-  complete <- seqs[nchar(seqs) == 479 & !grepl("[^ACGT]", seqs)]
-  skip_if_not(length(complete) > 0)
+  complete <- seqs[nchar(seqs) == width & !grepl("[^ACGT]", seqs)]
+  expect_gt(length(complete), 0)
   full <- unname(complete[1])
 
-  shifted <- paste0(substr(full, 2, 479), "N")   # dropped base 1, padded at 3'
+  shifted <- paste0(substr(full, 2, width), "N")   # dropped base 1, padded at 3'
   qc <- lineage_qc(shifted, allow_ambiguity = TRUE, chimera_check = FALSE)
   expect_true("possible_frame_shift_check_padding" %in% qc$flags)
   expect_match(qc$message, "frame 3")
 
-  ## padding the same 478 bp on the correct (5') end puts it back in frame
-  correct <- paste0("N", substr(full, 2, 479))
+  ## padding the same read on the correct (5') end puts it back in frame
+  correct <- paste0("N", substr(full, 2, width))
   qc2 <- lineage_qc(correct, allow_ambiguity = TRUE, chimera_check = FALSE)
   expect_false("possible_frame_shift_check_padding" %in% qc2$flags)
 })
@@ -349,7 +351,7 @@ test_that("a partial barcode is placed into the frame and screened, not rejected
   ## could not screen the majority of real submissions. Worse, a partial read of a lineage
   ## MalAvi ALREADY HOLDS came back invalid rather than as an exact match, which is the
   ## one outcome lineage_qc exists to prevent.
-  aln  <- extract_alignment()
+  aln  <- frozen_alignment()
   seqs <- toupper(vapply(seq_len(nrow(aln)),
                          function(i) paste(as.character(aln[i, ]), collapse = ""),
                          character(1)))
@@ -359,12 +361,31 @@ test_that("a partial barcode is placed into the frame and screened, not rejected
   for (part in list(substr(full, 2, 479),    # 478 bp, the haem shape
                     substr(full, 2, 477),    # 476 bp, the leuc shape
                     substr(full, 1, 300))) { # a forward-primer-only read
-    qc <- lineage_qc(part)
+    qc <- lineage_qc(part, reference = aln, window_first = 1)
     expect_true("placed_in_malavi_frame" %in% qc$flags)
     expect_equal(qc$call, "known_lineage")
     expect_equal(qc$summary$nearest_distance, 0)
     expect_equal(qc$summary$nearest_lineage, name)
     expect_match(qc$message, "placed at frame position")
+  }
+})
+
+test_that("a partial barcode is placed into the bundled release's alignment", {
+  ## the same on the bundled release, whatever its width
+  aln   <- extract_alignment()
+  width <- malavi_window()$width
+  chars <- toupper(as.character(aln))
+  i     <- which(rowSums(matrix(chars %in% c("A", "C", "G", "T"), nrow(aln))) == width)[1]
+  full  <- paste(chars[i, ], collapse = "")
+  for (cut in list(c(2, width), c(1, width - 2), c(1, 300))) {
+    qc <- lineage_qc(substr(full, cut[1], cut[2]))
+    expect_true("placed_in_malavi_frame" %in% qc$flags)
+    expect_equal(qc$call, "known_lineage")
+    expect_equal(qc$summary$nearest_distance, 0)
+    expect_equal(qc$summary$n_comparable, cut[2] - cut[1] + 1)
+    ## the source lineage is the one reported, or one of those reported as equal
+    expect_true(rownames(aln)[i] %in% c(qc$summary$nearest_lineage, qc$identical_lineages))
+    expect_match(qc$message, paste0("position ", cut[1], " of the ", width, " bp"))
   }
 })
 
@@ -393,7 +414,7 @@ test_that("a partial query with real substitutions is not called a known lineage
   ## agreement over 478. 180 of the bundled sequences carry no base at all in the
   ## first 150 positions, so this is ordinary data, not a constructed reference.
   skip_on_cran()
-  aln  <- extract_alignment()
+  aln  <- frozen_alignment()
   chars <- toupper(as.character(aln))
   determined <- rowSums(matrix(chars %in% c("A", "C", "G", "T"), nrow = nrow(aln)))
   i <- which(determined == 479)[1]
@@ -403,7 +424,7 @@ test_that("a partial query with real substitutions is not called a known lineage
   q[300:479] <- chars[i, 300:479]
   q[c(310, 350, 400)] <- ifelse(q[c(310, 350, 400)] == "A", "G", "A")
 
-  qc <- lineage_qc(paste(q, collapse = ""), reference = aln[-i, ],
+  qc <- lineage_qc(paste(q, collapse = ""), reference = aln[-i, ], window_first = 1,
                    chimera_check = FALSE)
 
   expect_false("exact_match_to_known_lineage" %in% qc$flags)
@@ -413,12 +434,33 @@ test_that("a partial query with real substitutions is not called a known lineage
   expect_gt(qc$summary$nearest_distance, 0)
 })
 
+test_that("the same partial query is not a known lineage in the bundled release", {
+  ## the last 180 positions of a complete lineage, whatever the release's width
+  skip_on_cran()
+  aln   <- extract_alignment()
+  width <- malavi_window()$width
+  chars <- toupper(as.character(aln))
+  i <- which(rowSums(matrix(chars %in% c("A", "C", "G", "T"), nrow(aln))) == width)[1]
+  covered <- seq(width - 179L, width)
+  changed <- covered[c(11, 51, 101)]
+  q <- rep("N", width)
+  q[covered] <- chars[i, covered]
+  q[changed] <- ifelse(q[changed] == "A", "G", "A")
+
+  qc <- lineage_qc(paste(q, collapse = ""), reference = aln[-i, ],
+                   chimera_check = FALSE)
+  expect_false("exact_match_to_known_lineage" %in% qc$flags)
+  expect_false(identical(qc$call, "known_lineage"))
+  expect_gte(qc$summary$n_comparable, 108)
+  expect_gt(qc$summary$nearest_distance, 0)
+})
+
 test_that("an all-N query is not called a known lineage", {
   ## The extreme case: nothing can be compared, so every reference is at distance 0.
   ## Before 1.1.2 this returned call `known_lineage`, score 0.82, nearest H_ABSUP01 --
   ## alignment row 1, which simply happened to sort first among 5,365 ties.
   skip_on_cran()
-  qc <- lineage_qc(paste(rep("N", 479), collapse = ""),
+  qc <- lineage_qc(strrep("N", malavi_window()$width),
                    allow_ambiguity = TRUE, chimera_check = FALSE)
 
   expect_true("no_comparable_reference_overlap" %in% qc$flags)
@@ -506,4 +548,91 @@ test_that("summaries of several queries rbind into one table", {
   ## a stop codon, and a sequence that could not be screened at all
   expect_setequal(tab$call, c("known_lineage", "no_exact_match",
                               "contains_stop_codon", "invalid_sequence"))
+})
+
+## ---- several lineages identical to the query ------------------------------------
+
+## A made-up reference of 12 columns. AAA01 and BBB01 differ only at column 12;
+## CCC01 differs from both at column 2. DDD01 has two sequence names, as a MalAvi
+## lineage linked to two morphospecies does.
+tied_reference <- c(P_AAA01 = "ATGTTTGGGCCC",
+                    P_BBB01 = "ATGTTTGGGCCA",
+                    P_CCC01 = "ACGTTTGGGCCC",
+                    P_DDD01_Plasmodium_one = "AAGTTTGGGCCC",
+                    P_DDD01_Plasmodium_two = "AAGTTTGGGCCC")
+qc_tied <- function(query) {
+  lineage_qc(query, reference = tied_reference, window_first = 1, expected_length = 12,
+             allow_ambiguity = TRUE, chimera_check = FALSE)
+}
+
+test_that("lineage_qc says when several lineages are identical over the compared positions", {
+  ## the first 11 bases fit AAA01 and BBB01 equally well
+  qc <- qc_tied("ATGTTTGGGCCN")
+  expect_equal(qc$call, "known_lineage")
+  expect_equal(qc$summary$nearest_lineage, "P_AAA01")
+  expect_equal(qc$summary$n_comparable, 11)
+  expect_true("2_lineages_identical_over_compared_positions" %in% qc$flags)
+  expect_identical(qc$identical_lineages, c("P_AAA01", "P_BBB01"))
+  expect_output(print(qc), "one of 2 lineages identical to the query")
+})
+
+test_that("a match to one lineage is not reported as several", {
+  ## all 12 bases: AAA01 alone
+  qc <- qc_tied("ATGTTTGGGCCC")
+  expect_equal(qc$summary$nearest_lineage, "P_AAA01")
+  expect_false(any(grepl("lineages_identical", qc$flags)))
+  expect_null(qc$identical_lineages)
+  expect_false(any(grepl("identical to the query", capture.output(print(qc)))))
+  ## one lineage with two sequence names counts once
+  two_names <- qc_tied("AAGTTTGGGCCC")
+  expect_equal(two_names$call, "known_lineage")
+  expect_false(any(grepl("lineages_identical", two_names$flags)))
+})
+
+test_that("the number of identical lineages is right on the bundled release", {
+  skip_on_cran()
+  ## the last 300 bases of SGS1, counted independently with the pairwise distances
+  aln   <- extract_alignment()
+  width <- malavi_window()$width
+  sgs1  <- toupper(paste(as.character(aln[clean_names(rownames(aln)) == "SGS1", ]),
+                         collapse = ""))
+  part  <- substr(sgs1, width - 299, width)
+  qc    <- lineage_qc(part, chimera_check = FALSE)
+  d     <- pairwise_deletion_distance(paste0(strrep("N", width - 300), part))
+  same  <- d$lineage[d$distance == 0 & d$n_comparable == 300]
+  expect_gt(length(same), 1)
+  expect_setequal(qc$identical_lineages, same)
+  expect_true(paste0(length(same), "_lineages_identical_over_compared_positions") %in% qc$flags)
+})
+
+## ---- RNA, and queries that are not one sequence ----------------------------------
+
+test_that("an RNA sequence is screened as DNA, with a message and a flag", {
+  dna <- "atgtttgggccc"
+  rna <- "auguuugggccc"
+  screen <- function(q) lineage_qc(q, make_ref(), window_first = 1, expected_length = 12,
+                                   chimera_check = FALSE)
+  expect_message(from_rna <- screen(rna), "read as T")
+  from_dna <- expect_silent(screen(dna))
+  expect_equal(from_rna$summary, from_dna$summary)
+  expect_equal(from_rna$summary$n_comparable, 12)
+  expect_setequal(from_rna$flags, c("invalid_or_disallowed_characters", from_dna$flags))
+})
+
+test_that("SGS1 written as RNA is SGS1", {
+  skip_on_cran()
+  aln  <- extract_alignment()
+  i    <- which(clean_names(rownames(aln)) == "SGS1")
+  rna  <- chartr("T", "U", toupper(paste(as.character(aln[i, ]), collapse = "")))
+  expect_message(qc <- lineage_qc(rna, chimera_check = FALSE), "read as T")
+  expect_equal(qc$summary$nearest_lineage, rownames(aln)[i])
+  expect_equal(qc$summary$nearest_distance, 0)
+})
+
+test_that("NA, several sequences and too short a reference give clear errors", {
+  expect_error(lineage_qc(NA), "`query` is NA")
+  expect_error(lineage_qc(c("ACGT", "ACGA")), "must be one sequence.*got 2 values")
+  ## the chimera screen (on by default) slides a 120-column window
+  expect_error(lineage_qc("atgtttgggccc", make_ref(), window_first = 1, expected_length = 12),
+               "at least 120 columns; this one has 12. Set `chimera_check = FALSE`")
 })

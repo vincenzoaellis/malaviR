@@ -53,13 +53,13 @@ test_that("the text is derived from the release, not stored", {
 })
 
 test_that("the morphospecies issue reads its species from the table", {
-  ## TUPHI01 has been two morphospecies since long before this package; if a future
-  ## release resolves it, this test skips rather than fails
+  ## TUPHI01 is two morphospecies up to release 2026-09-15. In a release that lists
+  ## every lineage once the issue must not appear at all.
   gls <- extract_table("Grand Lineage Summary")
   dup <- sort(unique(gls$LINEAGE_NAME[duplicated(gls$LINEAGE_NAME)]))
-  skip_if(length(dup) == 0, "no lineage is listed as more than one morphospecies")
   capture.output(res <- malavi_issues())
   txt <- res$text[res$title == "One lineage listed as more than one morphospecies"]
+  expect_length(txt, if (length(dup) == 0) 0 else 1)
   for (lin in dup) {
     sp <- unique(gls$SPECIES_NAME[gls$LINEAGE_NAME == lin])
     sp <- sp[!is.na(sp) & nzchar(sp)]
@@ -288,4 +288,25 @@ test_that("the lineage-history check walks each chain and refuses loops", {
   expect_identical(check_rows(c("sequence_updated", "merged_into"),
                               c("DONE02", "DONE02"), c("DONE02", "MISSING01")),
                    c("DONE02 (sequence_updated)", "DONE02 (merged_into)"))
+})
+
+test_that("a lineage listed as two morphospecies is reported with both species", {
+  ## The case of TUPHI01 up to release 2026-09-15, on a made-up table: a later release
+  ## lists it once, and the test above then has nothing to check.
+  issues <- malaviR:::.malavi_issue_registry()
+  issue  <- Filter(function(i) i$title == "One lineage listed as more than one morphospecies",
+                   issues)[[1]]
+  ctx <- list(gls = data.frame(
+    LINEAGE_NAME = c("TEST01", "TEST02", "TEST02"),
+    SPECIES_NAME = c("Haemoproteus primus", "Haemoproteus minutus",
+                     "Haemoproteus asymmetricus"),
+    stringsAsFactors = FALSE))
+  affected <- issue$check(ctx)
+  expect_identical(affected, "TEST02")
+  txt <- issue$describe(affected, ctx)
+  expect_match(txt, "Lineage TEST02 is listed as two morphospecies")
+  expect_match(txt, "Haemoproteus minutus", fixed = TRUE)
+  expect_match(txt, "H. asymmetricus", fixed = TRUE)
+  ## a table with each lineage once has nothing to report
+  expect_length(issue$check(list(gls = ctx$gls[1:2, ])), 0)
 })

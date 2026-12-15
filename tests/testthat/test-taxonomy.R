@@ -183,8 +183,19 @@ test_that("the false species matches corrected in 1.1.2 stay corrected", {
     "Pitohui ferrugineus"    = "Pseudorectes ferrugineus",
     "Pitohui incertus"       = "Pseudorectes incertus")
 
-  got <- taxonomy$ebird_species[match(names(expected), taxonomy$malavi_species)]
-  expect_equal(got, unname(expected))
+  ## the matching itself, whether or not the bundled release still has the host
+  key <- match_taxonomy(names(expected))$key
+  expect_equal(key$ebird_species[match(names(expected), key$malavi_species)],
+               unname(expected))
+
+  ## the shipped crosswalk: every one of these names that is a host in the bundled
+  ## release is in it, with the same answer
+  hosts <- extract_table("Hosts and Sites Table")$SPECIES_NAME
+  is_host <- names(expected) %in% hosts
+  expect_gt(sum(is_host), 0)
+  expect_identical(names(expected) %in% taxonomy$malavi_species, is_host)
+  got <- taxonomy$ebird_species[match(names(expected)[is_host], taxonomy$malavi_species)]
+  expect_equal(got, unname(expected)[is_host])
 })
 
 test_that("the genus guard declines an epithet match landing outside the genus's family", {

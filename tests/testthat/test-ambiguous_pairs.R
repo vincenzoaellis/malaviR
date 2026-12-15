@@ -74,19 +74,19 @@ test_that("min_comparable filters out weakly-overlapping pairs", {
   expect_equal(ap2$summary$n_ambiguous_pairs, 0L)
 })
 
-test_that("known ambiguous pairs and excluded containments on the bundled MalAvi data", {
+test_that("known ambiguous pairs and excluded containments in release 2026-09-15", {
   skip_on_cran()
-  ap <- ambiguous_pairs()
+  ap <- ambiguous_pairs(alignment = frozen_alignment())
 
   ## a validated genuine ambiguous pair: agree across 477 positions, each with a
-  ## single private determined base (see results/notes/malaviASV_plan.md)
+  ## single private determined base
   has_pair <- function(p, x, y) {
     any((grepl(x, p$lineage_a) & grepl(y, p$lineage_b)) |
         (grepl(y, p$lineage_a) & grepl(x, p$lineage_b)))
   }
   expect_true(has_pair(ap$pairs, "H_DENPEN02", "H_PASILI01"))
 
-  ## the pairs the plan once cited as "ambiguous" are actually containments that
+  ## pairs once taken for ambiguous that are actually containments, which
   ## synonymy_report collapses, so they must NOT appear here
   expect_false(has_pair(ap$pairs, "SEIAUR01", "CARCAR11"))
   expect_false(has_pair(ap$pairs, "SEIAUR01", "TABI08"))
@@ -95,4 +95,26 @@ test_that("known ambiguous pairs and excluded containments on the bundled MalAvi
   expect_true(all(ap$pairs$a_private > 0))
   expect_true(all(ap$pairs$b_private > 0))
   expect_true(all(ap$pairs$n_comparable >= ap$summary$min_comparable))
+})
+
+test_that("the pairs reported for the bundled release are ambiguous pairs", {
+  skip_on_cran()
+  ap <- ambiguous_pairs()
+  expect_true(all(ap$pairs$a_private > 0))
+  expect_true(all(ap$pairs$b_private > 0))
+  expect_true(all(ap$pairs$n_comparable >= ap$summary$min_comparable))
+
+  ## the first and last pairs, counted again from the alignment itself
+  chars <- toupper(as.character(extract_alignment()))
+  known <- function(x) x %in% c("A", "C", "G", "T")
+  expect_gt(nrow(ap$pairs), 0)
+  for (i in unique(c(1L, nrow(ap$pairs)))) {
+    a <- chars[ap$pairs$lineage_a[i], ]
+    b <- chars[ap$pairs$lineage_b[i], ]
+    both <- known(a) & known(b)
+    expect_equal(sum(a[both] != b[both]), 0)
+    expect_equal(sum(both), ap$pairs$n_comparable[i])
+    expect_equal(sum(known(a) & !known(b)), ap$pairs$a_private[i])
+    expect_equal(sum(known(b) & !known(a)), ap$pairs$b_private[i])
+  }
 })
