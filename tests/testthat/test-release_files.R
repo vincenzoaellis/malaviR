@@ -119,12 +119,31 @@ test_that("an absent Removed Records has its 37 columns", {
   expect_length(names(filled$removed_records), 37L)
   expect_equal(nrow(filled$removed_records), 0L)
   expect_true(isTRUE(attr(filled$removed_records, "malavi_absent")))
-  ## and so does the table extract_table() returns for the bundled release, which
-  ## predates it (skipped, not passed silently, once a bundle carries the table)
+  ## and so does the table extract_table() returns for a bundle that predates it
+  ## (the bundled release, with the table taken out if it has one)
   bundle <- malaviR:::.malavi_load("latest")
-  skip_if(!is.null(bundle$removed_records), "the bundled release carries Removed Records")
-  expect_identical(names(extract_table("Removed Records")),
-                   malaviR:::.malavi_removed_records_columns)
+  bundle$removed_records <- NULL
+  with_mocked_bindings(
+    .malavi_load = function(...) bundle,
+    expect_identical(names(extract_table("Removed Records")),
+                     malaviR:::.malavi_removed_records_columns))
+})
+
+test_that("the release alignment is found beside the second FASTA file of the release", {
+  ## a made-up release folder: the folder itself is named MalAvi_<date>, so a match on
+  ## the whole path would take both FASTA files for MalAvi*.fas
+  folder <- file.path(tempfile("release_"), "MalAvi_2026-12-01")
+  dir.create(folder, recursive = TRUE)
+  files <- file.path(folder, c("MalAvi_2026-12-01.fas", "CytbExtended_2026-12-01.fas",
+                               "References_2026-12-01.xlsx"))
+  file.create(files)
+  files <- list.files(dirname(folder), recursive = TRUE, full.names = TRUE)
+  pick  <- malaviR:::.malavi_pick_release_file
+  expect_identical(basename(pick(files, "MalAvi", "fas")), "MalAvi_2026-12-01.fas")
+  expect_identical(basename(pick(files, "References", "xlsx")), "References_2026-12-01.xlsx")
+  ## none and two are errors
+  expect_error(pick(files, "VectorData", "xlsx"), "exactly one VectorData.*found 0")
+  expect_error(pick(c(files, "/x/MalAvi_old.fas"), "MalAvi", "fas"), "found 2")
 })
 
 

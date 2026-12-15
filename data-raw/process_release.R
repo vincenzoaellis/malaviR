@@ -9,10 +9,11 @@
 ##        Rscript data-raw/process_release.R data-raw/MalAvi_2026-03-23.zip
 ##   3. Commit the new inst/extdata/*.rds (+ the archived zip) and push.
 ##
-## A release zip contains one folder with 5 .xlsx tables + 1 .fas alignment, all
-## stamped with the release date (from 2026-09-25 also LineageHistory and
-## GenomicResources; from the edition after 2026-09-15 also RemovedRecords and
-## LineageNames). This script writes two files per release:
+## A release zip contains one folder with 5 .xlsx tables + the .fas alignment
+## (MalAvi_<date>.fas), all stamped with the release date (from 2026-09-25 also
+## LineageHistory and GenomicResources; from the edition after 2026-09-15 also
+## RemovedRecords and LineageNames, and a second .fas, CytbExtended_<date>.fas, which
+## is not bundled). This script writes two files per release:
 ##   inst/extdata/malavi_db_<date>.rds    — list of the tables + alignment (DNAbin)
 ##   inst/extdata/malavi_blast_<date>.rds — list(db = ungapped DNAStringSet,
 ##                                               index = DECIPHER InvertedIndex)
@@ -66,12 +67,9 @@ for (f in c("R/extract_table.R", "R/release_files.R")) {
 }
 files <- release_files_env$.malavi_unpack_release(zip_path, date_tag)
 
-## helper: find the one file whose name starts with a given prefix
-pick <- function(prefix, ext) {
-  hit <- grep(sprintf("/%s.*\\.%s$", prefix, ext), files, value = TRUE, ignore.case = TRUE)
-  if (length(hit) != 1) stop("Expected exactly one ", prefix, "*.", ext, " file; found ", length(hit))
-  hit
-}
+## helper: find the one file whose name starts with a given prefix (the rule is in
+## R/release_files.R, so a test can run it)
+pick <- function(prefix, ext) release_files_env$.malavi_pick_release_file(files, prefix, ext)
 
 ## --- read the 5 tables + alignment -------------------------------------------
 message("Reading tables...")

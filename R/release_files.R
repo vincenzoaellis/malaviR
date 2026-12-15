@@ -64,6 +64,21 @@
   hit
 }
 
+## The one file in `files` (paths from the unpacked ZIP) whose own name starts with
+## `prefix` and has the extension `ext`; none or several is an error. Only the file
+## name is compared, not the folder: the folder in a release ZIP is itself named
+## MalAvi_<date>, and from the 478 bp edition on it holds two FASTA files
+## (MalAvi_<date>.fas and CytbExtended_<date>.fas).
+.malavi_pick_release_file <- function(files, prefix, ext) {
+  hit <- files[grepl(sprintf("^%s.*\\.%s$", prefix, ext), basename(files),
+                     ignore.case = TRUE)]
+  if (length(hit) != 1L) {
+    stop("Expected exactly one ", prefix, "*.", ext, " file; found ", length(hit),
+         call. = FALSE)
+  }
+  hit
+}
+
 ## `date_tag` as a Date, or an error saying it is not an ISO date (YYYY-MM-DD).
 ## The release date decides whether the later tables are required, so a tag
 ## that is not a date must stop the bundle rather than be compared as text.
