@@ -1,11 +1,25 @@
 # malaviR 1.4.0
 
+**A new MalAvi release.** The bundled data are release <P>, which replaces release
+2026-09-15. It has 5,197 lineages, and its alignment is 478 columns wide (see the barcode
+window below). Of the 5,550 lineage names of release 2026-09-15, 162 are merged into
+another lineage, 204 are removed, 122 keep their name with an updated sequence, and 5,062
+are unchanged; 13 names are new. `lineage_history_map()` gives the current name of each.
+
+- `extract_table()` returns nine tables for this release. Lineage History and Genomic
+  Resources are filled for the first time; Removed Records and the Table of Lineage Names
+  are new.
+- Lineage History has four columns more than in version 1.3.3: `OLD_LABEL`, `NEW_LABEL`,
+  `OLD_GENBANK_ACC` and `SEQ`. Genomic Resources no longer has the column `SOURCE`. For a
+  release that predates these tables the empty table has the same columns, 14 and 10.
+- The `taxonomy` dataset covers the 2,314 host names of this release.
+
 **The barcode window.** The cytochrome *b* barcode frame is 479 columns (gene positions
-235-713), and a release has so far contained all of it. The next MalAvi edition contains
+235-713), and releases up to 2026-09-15 contain all of it. Release <P> contains
 frame columns 2-479 instead: a 478 bp barcode with positions numbered 1-478, without the
 first frame column, which is the last base of the forward primer. A bundled release now
 states which it holds, as `metadata$window_first` in the bundle (1: the whole frame; 2: the
-478 bp barcode). A bundle without it, including the bundled release 2026-09-15, is read as
+478 bp barcode). A bundle without it, such as release 2026-09-15, is read as
 the whole frame.
 
 Removing the first base moves the reading frame. In the 478 bp barcode, positions 1 and 2
@@ -69,13 +83,34 @@ whole frame, 1-478 for a release cut to the barcode.
   format gained them. A ZIP whose date tag is not a `YYYY-MM-DD` date, or from which
   nothing unpacks, is refused.
 
-The bundled data are unchanged (release 2026-09-15). With them every function returns
-what version 1.3.4 returned when called on the bundled alignment or on a supplied
+**Other changes.**
+
+- `lineage_qc()` says when the query is identical to more than one lineage over the same
+  number of positions, as a short sequence often is: the flag
+  `N_lineages_identical_over_compared_positions`, a line in the printed result, and the
+  names in `identical_lineages`. `nearest_lineage` is still the first of them.
+- `lineage_qc()` and `blast_malavi()` read the `U` of an RNA sequence as `T`, with a
+  message. Before, `lineage_qc()` treated each `U` as unknown and could name another
+  lineage, and `blast_malavi()` stopped with an error from DECIPHER.
+- `lineage_qc()` and `blast_malavi()` give a clear error for `NA` and for a vector of
+  sequences, and `lineage_qc()` for a reference too short for the chimera screen (fewer
+  than 120 columns).
+- `clean_alignment(keep = )` accepts lineage names (`"SGS1"`) as well as full sequence
+  names (`"P_SGS1_Plasmodium_relictum"`), and warns about names that are not in the
+  alignment. Both were ignored without notice before.
+- `lineage_history_map()` no longer ends the trail of a removed lineage in `NA`.
+- The help of `match_taxonomy()` says that the result is sorted and has one row per
+  distinct name, so it has to be joined on `malavi_species`. The help of `blast_malavi()`
+  says that 100% covers only the aligned stretch.
+
+With release 2026-09-15 bundled, every function returned what version 1.3.4 returned when
+called on the bundled alignment or on a supplied
 reference of its width: the outputs of the main functions were captured with both
 versions and compared with `identical()`, and `tests/testthat/test-window-identity.R`
-keeps the cheaper part of that comparison. The exceptions are those listed above: a
-supplied 478-column reference is now read as the 478 bp barcode, and calls whose
-`window_first`, `site_profile` or `reference_length` contradict the window are refused.
+keeps the cheaper part of that comparison. The exceptions are the changes listed above,
+among them that a supplied 478-column reference is now read as the 478 bp barcode, and that
+calls whose `window_first`, `site_profile` or `reference_length` contradict the window are
+refused.
 
 # malaviR 1.3.4
 
@@ -242,8 +277,8 @@ For MalAvi host names the resolved crosswalk is already shipped as `malaviR::tax
 
 # malaviR 1.1.0
 
-Changes to `lineage_qc()`. All four were found on 2026-08-20 by one real community
-submission whose sequences were slightly awkward rather than clean 479 bp barcodes.
+Changes to `lineage_qc()`. All four were found on 2026-08-20 with sequences that were not
+clean 479 bp barcodes.
 Results from 1.0.0 and 1.1.0 are not comparable, which is why the version moved.
 
 ## A partial barcode is now screened instead of rejected

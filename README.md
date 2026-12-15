@@ -41,7 +41,7 @@ malavi_version("all")   # every release bundled with this version of the package
 ### Data tables and the alignment
 
 ```r
-hosts_dat <- extract_table("Hosts and Sites Table")   # one of the six MalAvi tables you can access
+hosts_dat <- extract_table("Hosts and Sites Table")   # one of the nine MalAvi tables you can access
 aln   <- extract_alignment()                       # the cyt b alignment (it's stored as a DNAbin object...it's just one alignment, no more long vs. all seqs. But also see the sections on synonymies and ambiguous pairs below for some new controls for filtering the alignment)
 plas  <- extract_alignment(genus = "Plasmodium")   # you can filter the alignment by parasite genus
 ```
@@ -60,7 +60,7 @@ blast_malavi(query, top_n = 5) # here's your BLAST-like output
 
 This is a new function that I'm still trying to get right. Please treat it as **experimental**.
 
-`lineage_qc()` is a check of whether a MalAvi cyt b sequence (like one you get out of a Sanger sequence or elsewhere) looks plausible or not based on the larger database. It works by flagging strange or surprising features about a sequence including length (we expect 479bp), gaps/ambiguities, stop codons (translated in frame under the protozoan mitochondrial
+`lineage_qc()` is a check of whether a MalAvi cyt b sequence (like one you get out of a Sanger sequence or elsewhere) looks plausible or not based on the larger database. It works by flagging strange or surprising features about a sequence including length (we expect 478 bp, the width of the current barcode), gaps/ambiguities, stop codons (translated in frame under the protozoan mitochondrial
 genetic code...code 4), distance to the nearest lineage in the MalAvi alignment, mutations at invariant or rarely varying
 sites, nonsynonymous/second-position/transversion changes,
 and a sliding-window chimera checker (basically checking if part of the sequence matches one MalAvi lineage and another part matches a different sequence).
@@ -98,8 +98,8 @@ lineage_screen() %>%
 #> # A tibble: 2 x 3
 #>   single_study     n mean_nonsyn
 #>   <lgl>        <int>       <dbl>
-#> 1 FALSE         1179      0.0102
-#> 2 TRUE          3571      0.0443   # ~4x higher among single-study lineages
+#> 1 FALSE         1208     0.00993
+#> 2 TRUE          3336     0.0447    # ~4.5x higher among single-study lineages
 ```
 
 You can also restrict to one parasite genus:
@@ -110,8 +110,8 @@ lineage_screen(genus = "Plasmodium") %>%
   mutate(single_study = if_else(n_studies == 1, TRUE, FALSE)) %>%
   group_by(single_study) %>%
   summarize(n = n(), mean_nonsyn = mean(n_singleton_nonsynonymous))
-#> 1 FALSE          360      0.0139
-#> 2 TRUE          1045      0.175    
+#> 1 FALSE          364      0.0165
+#> 2 TRUE           978      0.191 
 ```
 
 You can also focus on a phylogenetic group. For example, here we take SGS1 (a
@@ -127,20 +127,20 @@ aln <- extract_alignment(genus = "Plasmodium")
 rownames(aln) <- clean_names(rownames(aln))                 
 
 d <- dist.dna(aln, model = "raw", pairwise.deletion = TRUE, as.matrix = TRUE)
-near_sgs1 <- names(which(d["SGS1", ] <= 3 / 479))  # SGS1 + lineages within 3 bp of it
+near_sgs1 <- names(which(d["SGS1", ] <= 3 / ncol(aln)))  # SGS1 + lineages within 3 bp of it
 
 lineage_screen() %>%
   filter(in_hosts_table, lineage %in% near_sgs1) %>%
   mutate(single_study = if_else(n_studies == 1, TRUE, FALSE)) %>%
   group_by(single_study) %>%
   summarize(n = n(), mean_nonsyn = mean(n_singleton_nonsynonymous))
-#> 1 FALSE           10      0
-#> 2 TRUE            35      0.0857   # similar pattern
+#> 1 FALSE           12      0     
+#> 2 TRUE            34      0.0882   # similar pattern
 ```
 
 ### Repeated haplotypes ("synonymies")
 
-Some incomplete MalAvi sequences (i.e., < 479 bp) match longer sequences but retain different
+Some incomplete MalAvi sequences (i.e., < 478 bp) match longer sequences but retain different
 lineage names. This can inflate estimates of parasite lineage diversity as pointed out recently
 ([Tamayo-Quintero et al. 2025](https://doi.org/10.1371/journal.ppat.1012911)).
 `synonymy_report()` quantifies the problem and identifies the overlapping lineages ("synonymies");
@@ -162,16 +162,16 @@ An **ambiguous pair** also agrees wherever both lineages are determined, but her
 
 ```
 SYNONYMY (containment) — synonymy_report() flags it, consider collapsing the lineages by selecting one (probably the longer one)
-                                          alignment position 336
-  P_SEIAUR01… (479/479 nucleotides known)         T        <- determined at pos 336
-  P_CARCAR11  (478/479 nucleotides known)         N        <- undetermined at same position
+                                          alignment position 361
+  L_ACCBRE02  (478/478 nucleotides known)         C        <- determined at pos 361
+  L_ACCBRE01  (360/478 nucleotides known)         -        <- undetermined at same position
   
-  So, CARCAR11 is contained in SEIAUR01; it carries no base SEIAUR01 lacks.
+  So, ACCBRE01 is contained in ACCBRE02; it carries no base ACCBRE02 lacks.
 
 AMBIGUOUS PAIR (mutually partial) — ambiguous_pairs() flags it
-                                   pos 1     pos 404
-  H_DENPEN02                         G         N      <- determined at 1, undetermined at 404
-  H_PASILI01                         -         G      <- undetermined at 1, determined at 404
+                                   pos 1     pos 368
+  P_SEIAUR02                         C         -      <- determined at 1, undetermined at 368
+  P_HYLLEU02                         -         G      <- undetermined at 1, determined at 368
   
   So, each is determined where the other is not and neither contains the other.
 ```
@@ -194,7 +194,7 @@ data(taxonomy)
 
 ### Phylogenies
 
-`sister_taxa()` returns the sister tips descending from nodes in a phylogeny. It was in the old version of `malaviR` and I've kept it here unchanged even though it more or less overlaps with functions in other phylogenetics R packages.
+`sister_taxa()` returns the sister tips descending from nodes in a phylogeny. It was in the old version of `malaviR` and I've kept it here even though it more or less overlaps with functions in other phylogenetics R packages. Since version 1.1.2 it also handles nodes with more than two descendant branches.
 
 `clean_names()` strips the genus prefix from alignment tip labels. This was also in the older version of `malaviR` and can be useful for linking the alignment to the tables (alignment uses the genus prefix, tables do not).
 
