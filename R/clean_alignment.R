@@ -51,9 +51,12 @@
 #'   not named in \code{keep}: \code{"complete"} (default) keeps the most complete
 #'   sequence (ties broken alphabetically); \code{"random"} keeps one at random
 #'   (set a seed first for reproducibility).
-#' @param keep Optional character vector of lineage names to keep. For each
-#'   synonymy group containing one of these names, that name is kept; an error is
-#'   raised if a single group contains more than one supplied name.
+#' @param keep Optional character vector of lineages to keep, each given as the
+#'   lineage name (\code{"SGS1"}) or as the full sequence name in the alignment
+#'   (\code{"P_SGS1_Plasmodium_relictum"}). For each synonymy group containing one
+#'   of these, that lineage is kept; an error is raised if a single group contains
+#'   more than one of them. A name that is not in the alignment is ignored, with a
+#'   warning.
 #' @return A list with elements:
 #'   \describe{
 #'     \item{\code{synonymies}}{a \code{data.frame}, one row per lineage in a
@@ -102,6 +105,7 @@ clean_alignment <- function(alignment = NULL, method = c("overlap", "strict"),
     stop("The alignment has no repeated haplotypes.", call. = FALSE)
   }
 
+  keep <- .resolve_keep(keep, g$lineages)
   syn <- .build_synonymies(g$lineages, g$group, g$informative_length,
                            select = select, keep = keep)
   dropped <- syn$synonymies$lineage[syn$synonymies$status == "dropped"]

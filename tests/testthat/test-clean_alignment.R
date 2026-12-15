@@ -82,3 +82,25 @@ test_that("clean_alignment does not claim a MalAvi version for a supplied alignm
   res <- clean_alignment(make_alignment())
   expect_true(is.na(attr(res, "malavi_meta")$malavi_version))
 })
+
+test_that("keep takes a lineage name or a full sequence name, and reports a name it cannot find", {
+  ## AAA01 and BBB01 are identical; AAA01 is kept unless `keep` says otherwise
+  same  <- strsplit("atcgatacc", "")[[1]]
+  other <- strsplit("atcgatact", "")[[1]]
+  aln <- ape::as.DNAbin(rbind(P_AAA01 = same, P_BBB01_Plasmodium_relictum = same,
+                              P_CCC01 = other))
+  expect_identical(clean_alignment(aln)$kept, "P_AAA01")
+  by_label <- expect_silent(clean_alignment(aln, keep = "P_BBB01_Plasmodium_relictum"))
+  expect_identical(by_label$kept, "P_BBB01_Plasmodium_relictum")
+  by_name <- expect_silent(clean_alignment(aln, keep = "BBB01"))
+  expect_identical(by_name, by_label)
+  ## a name in the alignment but in no synonymy group needs no warning
+  expect_identical(expect_silent(clean_alignment(aln, keep = "CCC01"))$kept, "P_AAA01")
+  ## every name that is not there is named, and the others still count
+  expect_warning(res <- clean_alignment(aln, keep = c("NOPE01", "BBB01", "NOPE02")),
+                 "not found in the alignment and ignored: NOPE01, NOPE02")
+  expect_identical(res$kept, "P_BBB01_Plasmodium_relictum")
+  ## two names of one group are still refused
+  expect_error(clean_alignment(aln, keep = c("AAA01", "P_BBB01_Plasmodium_relictum")),
+               "More than one 'keep' lineage")
+})

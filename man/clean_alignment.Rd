@@ -25,9 +25,12 @@ not named in \code{keep}: \code{"complete"} (default) keeps the most complete
 sequence (ties broken alphabetically); \code{"random"} keeps one at random
 (set a seed first for reproducibility).}
 
-\item{keep}{Optional character vector of lineage names to keep. For each
-synonymy group containing one of these names, that name is kept; an error is
-raised if a single group contains more than one supplied name.}
+\item{keep}{Optional character vector of lineages to keep, each given as the
+lineage name (\code{"SGS1"}) or as the full sequence name in the alignment
+(\code{"P_SGS1_Plasmodium_relictum"}). For each synonymy group containing one
+of these, that lineage is kept; an error is raised if a single group contains
+more than one of them. A name that is not in the alignment is ignored, with a
+warning.}
 
 \item{version}{MalAvi release to use when \code{alignment} is \code{NULL}; a
 date string or \code{"latest"} (default).}

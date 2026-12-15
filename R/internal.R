@@ -458,6 +458,29 @@
   list(synonymies = synonymies, kept = kept)
 }
 
+## The lineage name in an alignment label: "P_SGS1_Plasmodium_relictum" -> "SGS1".
+## Only MalAvi's own labels (genus prefix P, H, L or N) are shortened; any other
+## name, such as "my_seq_1" in a user's alignment, is returned unchanged.
+.malavi_bare_name <- function(labels) {
+  sub("^[PHLN]_([^_]+).*$", "\\1", labels)
+}
+
+## Turn the names given as `keep` into labels of the alignment. A name is either a
+## full label or a lineage name, which stands for every label that carries it. Names
+## that are neither are listed in a warning and left out.
+.resolve_keep <- function(keep, labels) {
+  keep  <- unique(as.character(keep))
+  bare  <- .malavi_bare_name(labels)
+  found <- lapply(keep, function(name)
+    if (name %in% labels) name else labels[bare %in% name])
+  not_found <- keep[lengths(found) == 0L]
+  if (length(not_found) > 0L) {
+    warning("`keep` name(s) not found in the alignment and ignored: ",
+            paste(not_found, collapse = ", "), ".", call. = FALSE)
+  }
+  unlist(found)
+}
+
 ## ---------------------------------------------------------------------------
 ## Sequence-QC helpers, shared by lineage_qc() and
 ## build_malavi_site_profile(). These are intentionally dependency-light (no
