@@ -45,3 +45,7 @@ hs_err_pid*.log
 # 2026-11-25 (the file stays on disk); data-raw/ is already excluded from the
 # built package by ^data-raw$ in .Rbuildignore.
 data-raw/CHANGES_1.2.0.md
+
+# Local-only working notes; .Rbuildignore already keeps them out of the built package.
+/docs/
+/malavi_lin_qc_notes.txt
