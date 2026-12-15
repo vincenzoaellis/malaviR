@@ -3,8 +3,10 @@
 **A new MalAvi release.** The bundled data are release <P>, which replaces release
 2026-09-15. It has 5,197 lineages, and its alignment is 478 columns wide (see the barcode
 window below). Of the 5,550 lineage names of release 2026-09-15, 162 are merged into
-another lineage, 204 are removed, 122 keep their name with an updated sequence, and 5,062
-are unchanged; 13 names are new. `lineage_history_map()` gives the current name of each.
+another lineage, 204 are removed, 53 keep their name with an updated sequence, and 5,131
+keep their name and sequence; 13 names are new. `lineage_history_map()` gives the current
+name of each (it covers all releases, so 69 of its 122 `sequence_updated` are from earlier
+ones).
 
 - `extract_table()` returns nine tables for this release. Lineage History and Genomic
   Resources are filled for the first time; Removed Records and the Table of Lineage Names
@@ -103,13 +105,13 @@ whole frame, 1-478 for a release cut to the barcode.
   distinct name, so it has to be joined on `malavi_species`. The help of `blast_malavi()`
   says that 100% covers only the aligned stretch.
 
-With release 2026-09-15 bundled, every function returned what version 1.3.4 returned when
-called on the bundled alignment or on a supplied
-reference of its width: the outputs of the main functions were captured with both
-versions and compared with `identical()`, and `tests/testthat/test-window-identity.R`
-keeps the cheaper part of that comparison. The exceptions are the changes listed above,
-among them that a supplied 478-column reference is now read as the 478 bp barcode, and that
-calls whose `window_first`, `site_profile` or `reference_length` contradict the window are
+On release 2026-09-15, the one bundled with version 1.3.4, every function gave what version
+1.3.4 gave when called on the bundled alignment or on a supplied reference of its width. The
+outputs of the main functions were captured with both versions and compared with
+`identical()`; `tests/testthat/test-window-identity.R` keeps the cheaper part of that
+comparison, on a copy of that release's alignment. The exceptions were the changes listed
+above, among them that a supplied 478-column reference is now read as the 478 bp barcode, and
+that calls whose `window_first`, `site_profile` or `reference_length` contradict the window are
 refused.
 
 # malaviR 1.3.4
