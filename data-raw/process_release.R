@@ -94,7 +94,8 @@ if (!is.null(history_file)) {
 } else {
   message("  (no LineageHistory table in this release; bundling it empty)")
   history_cols <- c("LINEAGE_NAME", "EVENT", "OLD_NAME", "NEW_NAME", "OLD_SEQUENCE",
-                    "NEW_SEQUENCE", "DATE", "REASON", "SOURCE", "RELEASE")
+                    "NEW_SEQUENCE", "DATE", "REASON", "SOURCE", "RELEASE",
+                    "OLD_LABEL", "NEW_LABEL", "OLD_GENBANK_ACC", "SEQ")
   tables$lineage_history <- as.data.frame(
     setNames(replicate(length(history_cols), character(0), simplify = FALSE), history_cols),
     stringsAsFactors = FALSE)
@@ -108,7 +109,7 @@ if (!is.null(genomic_file)) {
 } else {
   message("  (no GenomicResources table in this release; bundling it empty)")
   genomic_cols <- c("LINEAGE_NAME", "RESOURCE_TYPE", "ACCESSION", "DATABASE", "LENGTH_BP",
-                    "DESCRIPTION", "HOST_SPECIES", "REFERENCE_NAME", "DOI", "SOURCE", "NOTES")
+                    "DESCRIPTION", "HOST_SPECIES", "REFERENCE_NAME", "DOI", "NOTES")
   tables$genomic_resources <- as.data.frame(
     setNames(replicate(length(genomic_cols), character(0), simplify = FALSE), genomic_cols),
     stringsAsFactors = FALSE)

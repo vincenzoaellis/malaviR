@@ -34,14 +34,14 @@ The bundled release provides seven tables:
   \item{\code{"Lineage History"}}{what changed about a lineage name and when:
     sequence updates, renames, merges and removals (\code{lineage_history}).
     Added to the release format on 2026-09-25; for a bundled release that
-    predates it the table is returned empty, with its ten columns, so code
+    predates it the table is returned empty, with its 14 columns, so code
     written against it runs on every release. See
     \code{\link{lineage_history_map}} to follow old names forward.}
   \item{\code{"Genomic Resources"}}{genomes, transcriptomes and other large
     sequence records linked to a cyt b lineage: what kind, where deposited, how
     long, from which host and study (\code{genomic_resources}). Added to the
     release format on 2026-09-25 and first filled on 2026-10-14; for a bundled
-    release that predates it the table is returned empty, with its eleven
+    release that predates it the table is returned empty, with its ten
     columns.}
 }
 Two more tables are read when the bundled release carries them:

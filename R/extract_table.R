@@ -14,14 +14,14 @@
 #'   \item{\code{"Lineage History"}}{what changed about a lineage name and when:
 #'     sequence updates, renames, merges and removals (\code{lineage_history}).
 #'     Added to the release format on 2026-09-25; for a bundled release that
-#'     predates it the table is returned empty, with its ten columns, so code
+#'     predates it the table is returned empty, with its 14 columns, so code
 #'     written against it runs on every release. See
 #'     \code{\link{lineage_history_map}} to follow old names forward.}
 #'   \item{\code{"Genomic Resources"}}{genomes, transcriptomes and other large
 #'     sequence records linked to a cyt b lineage: what kind, where deposited, how
 #'     long, from which host and study (\code{genomic_resources}). Added to the
 #'     release format on 2026-09-25 and first filled on 2026-10-14; for a bundled
-#'     release that predates it the table is returned empty, with its eleven
+#'     release that predates it the table is returned empty, with its ten
 #'     columns.}
 #' }
 #' Two more tables are read when the bundled release carries them:
@@ -153,7 +153,8 @@ extract_table <- function(table = "Hosts and Sites Table", version = "latest") {
 ## empty, correctly shaped table for a bundle that predates the table.
 .malavi_lineage_history_columns <- c(
   "LINEAGE_NAME", "EVENT", "OLD_NAME", "NEW_NAME", "OLD_SEQUENCE",
-  "NEW_SEQUENCE", "DATE", "REASON", "SOURCE", "RELEASE")
+  "NEW_SEQUENCE", "DATE", "REASON", "SOURCE", "RELEASE",
+  "OLD_LABEL", "NEW_LABEL", "OLD_GENBANK_ACC", "SEQ")
 
 .malavi_empty_lineage_history <- function() {
   out <- as.data.frame(stats::setNames(replicate(length(.malavi_lineage_history_columns),
@@ -169,7 +170,7 @@ extract_table <- function(table = "Hosts and Sites Table", version = "latest") {
 ## (the genomic_resources table of the MalAvi curation pipeline).
 .malavi_genomic_resources_columns <- c(
   "LINEAGE_NAME", "RESOURCE_TYPE", "ACCESSION", "DATABASE", "LENGTH_BP",
-  "DESCRIPTION", "HOST_SPECIES", "REFERENCE_NAME", "DOI", "SOURCE", "NOTES")
+  "DESCRIPTION", "HOST_SPECIES", "REFERENCE_NAME", "DOI", "NOTES")
 
 .malavi_empty_genomic_resources <- function() {
   out <- as.data.frame(stats::setNames(replicate(length(.malavi_genomic_resources_columns),

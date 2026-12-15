@@ -15,8 +15,13 @@ test_that("extract_table returns tables and errors on a bad name", {
   expect_identical(extract_table("references"), extract_table("Table of References"))
 
   ## "all" returns the seven tables (five, plus the Lineage History since 2026-09-25
-  ## and the Genomic Resources since malaviR 1.3.4)
-  expect_length(extract_table("all"), 7)
+  ## and the Genomic Resources since malaviR 1.3.4), then the later tables the
+  ## bundled release carries
+  seven <- c("hosts_and_sites", "grand_lineage_summary", "morpho_species", "references",
+             "vector_data", "lineage_history", "genomic_resources")
+  later <- intersect(c("removed_records", "lineage_names"),
+                     names(malaviR:::.malavi_load("latest")))
+  expect_identical(names(extract_table("all")), c(seven, later))
 
   ## bad name is an error, not a message (issue #1)
   expect_error(extract_table("not a real table"), "choose one")
@@ -78,14 +83,15 @@ test_that("the whitespace tidy also removes non-breaking spaces", {
 })
 
 
-test_that("the Lineage History table is always there, with its ten columns", {
+test_that("the Lineage History table is always there, with its 14 columns", {
   ## Releases bundled before 2026-09-25 carry no such table; it is returned empty
   ## rather than failing, so code written against it runs on every release.
   h <- extract_table("Lineage History")
   expect_s3_class(h, "data.frame")
   expect_identical(names(h), c("LINEAGE_NAME", "EVENT", "OLD_NAME", "NEW_NAME",
                                "OLD_SEQUENCE", "NEW_SEQUENCE", "DATE", "REASON",
-                               "SOURCE", "RELEASE"))
+                               "SOURCE", "RELEASE", "OLD_LABEL", "NEW_LABEL",
+                               "OLD_GENBANK_ACC", "SEQ"))
   expect_identical(extract_table("lineage_history"), h)
   ## the four events of the 2026-09-25 format, and the two label events of the
   ## 478 bp edition (a change of genus or species label under the same name)
@@ -94,14 +100,14 @@ test_that("the Lineage History table is always there, with its ten columns", {
   expect_true("lineage_history" %in% names(extract_table("all")))
 })
 
-test_that("the Genomic Resources table is always there, with its eleven columns", {
+test_that("the Genomic Resources table is always there, with its ten columns", {
   ## Release format since 2026-09-25, first filled 2026-10-14; an older bundle
   ## returns it empty (attribute malavi_absent) rather than failing.
   g <- extract_table("Genomic Resources")
   expect_s3_class(g, "data.frame")
   expect_identical(names(g), c("LINEAGE_NAME", "RESOURCE_TYPE", "ACCESSION", "DATABASE",
                                "LENGTH_BP", "DESCRIPTION", "HOST_SPECIES",
-                               "REFERENCE_NAME", "DOI", "SOURCE", "NOTES"))
+                               "REFERENCE_NAME", "DOI", "NOTES"))
   expect_identical(extract_table("genomic_resources"), g)
   ## the controlled vocabulary of the MalAvi curation pipeline (cytb_extended: a
   ## cyt b read longer than the barcode)
@@ -145,4 +151,36 @@ test_that("a bundle that carries the later tables returns its own rows", {
   expect_identical(filled$lineage_names, present)
   expect_true(isTRUE(attr(filled$removed_records, "malavi_absent")))
   expect_identical(malaviR:::.malavi_later_tables_present(list()), character(0))
+})
+
+test_that('extract_table("all") returns seven tables without the later ones and nine with them', {
+  bundle <- malaviR:::.malavi_load("latest")
+  bundle$removed_records <- bundle$lineage_names <- NULL
+  with_mocked_bindings(
+    .malavi_load = function(...) bundle,
+    expect_length(extract_table("all"), 7))
+  bundle$removed_records <- data.frame(LINEAGE_NAME = "TEST01", stringsAsFactors = FALSE)
+  bundle$lineage_names <- data.frame(LINEAGE_NAME = "TEST01", stringsAsFactors = FALSE)
+  with_mocked_bindings(
+    .malavi_load = function(...) bundle,
+    expect_length(extract_table("all"), 9))
+})
+
+test_that("a bundle without Lineage History or Genomic Resources returns them empty, with the same columns", {
+  bundle <- malaviR:::.malavi_load("latest")
+  h_names <- names(extract_table("Lineage History"))
+  g_names <- names(extract_table("Genomic Resources"))
+  bundle$lineage_history <- bundle$genomic_resources <- NULL
+  with_mocked_bindings(
+    .malavi_load = function(...) bundle,
+    {
+      h <- extract_table("Lineage History")
+      g <- extract_table("Genomic Resources")
+    })
+  expect_equal(nrow(h), 0L)
+  expect_equal(nrow(g), 0L)
+  expect_true(isTRUE(attr(h, "malavi_absent")))
+  expect_true(isTRUE(attr(g, "malavi_absent")))
+  expect_identical(names(h), h_names)
+  expect_identical(names(g), g_names)
 })
