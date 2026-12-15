@@ -4,7 +4,6 @@
 ## which lacks IndexSeqs/SearchIndex/AlignPairs). Run on a compute node.
 set -eEuo pipefail
 
-module load miniforge
 source /opt/miniforge3/etc/profile.d/conda.sh
 
 ENV_PREFIX="$HOME/conda_envs/malaviR"
@@ -16,7 +15,9 @@ conda create -y -p "$ENV_PREFIX" \
   bioconductor-biostrings \
   r-ape \
   r-readxl \
-  r-magrittr
+  r-magrittr \
+  r-dplyr \
+  r-testthat
 
 echo "=== env created at $ENV_PREFIX ==="
 conda run -p "$ENV_PREFIX" Rscript -e 'cat("R:", R.version.string, "\n"); suppressMessages(library(DECIPHER)); cat("DECIPHER:", as.character(packageVersion("DECIPHER")), "\n"); for(f in c("IndexSeqs","SearchIndex","AlignPairs")) cat(" ", f, exists(f), "\n")'
