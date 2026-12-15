@@ -23,8 +23,8 @@ whitespace is stripped). Names, if present, are preserved on the output.}
 Supply this \strong{or} \code{frame_start}/\code{frame_end}, not both. If
 \code{NULL} (default), the window must be given explicitly.}
 
-\item{frame_start, frame_end}{1-based inclusive positions, in the reference
-frame, of the first and last template base the primers leave intact (i.e.
+\item{frame_start, frame_end}{1-based inclusive columns, in the 479 bp
+reference frame (not barcode positions), of the first and last template base the primers leave intact (i.e.
 the sub-window the clean ASV occupies). Required when \code{primer} is
 \code{NULL}.}
 
@@ -69,10 +69,12 @@ parameterized by the sub-window the primers cover, so it works for any MalAvi
 cyt \emph{b} primer set, not just the two built in.
 }
 \details{
-The covered window is given as 1-based inclusive positions in the 479 bp
+The covered window is given as 1-based inclusive columns of the 479 bp
 reference frame (\code{frame_start}, \code{frame_end}), the numbering of the
-primer-frame reference, whatever the release; everything outside it falls
-under a primer footprint and is padded with \code{pad_char} (\code{"N"} by
+primer-frame reference, whatever the release. In the 478 bp barcode frame
+column \code{c} is barcode position \code{c - 1}, so frame columns 2-479 are
+barcode positions 1-478; messages about the window give both numbers.
+Everything outside the covered window falls under a primer footprint and is padded with \code{pad_char} (\code{"N"} by
 default), which \code{lineage_qc()} treats as missing.
 Bases under the primer footprint come from the primer, not the template, and
 so are genuinely unobservable from these amplicons; representing them as
@@ -84,10 +86,10 @@ they are not biological ambiguity calls, and downstream
 
 Two primer sets are built in as shortcuts (supply \code{primer = }):
 \describe{
-  \item{\code{"haem"} (HaemF / HaemR2)}{covers frame positions \strong{2-479}
-    (clean ASV 478 bp); pad 1 \code{N} on the left.}
-  \item{\code{"leuc"} (HaemFL / HaemR2L)}{covers frame positions \strong{2-477}
-    (clean ASV 476 bp); the leuc reverse primer binds two bases further into
+  \item{\code{"haem"} (HaemF / HaemR2)}{covers frame columns \strong{2-479}
+    (barcode positions 1-478; clean ASV 478 bp); pad 1 \code{N} on the left.}
+  \item{\code{"leuc"} (HaemFL / HaemR2L)}{covers frame columns \strong{2-477}
+    (barcode positions 1-476; clean ASV 476 bp); the leuc reverse primer binds two bases further into
     the barcode, so pad 1 \code{N} left and 2 \code{N} right.}
 }
 When the release is cut to the 478 bp barcode (\code{window_first = 2}), the
@@ -113,7 +115,7 @@ spurious stop codons in the codon-aware QC.
 }
 \examples{
 ## built-in haem assay (clean ASV 478 bp) -> 479 bp frame: 1 N on the left,
-## none on the right (covers frame positions 2-479)
+## none on the right (covers frame columns 2-479, barcode positions 1-478)
 haem_asv <- paste(rep("A", 478), collapse = "")
 framed_h <- frame_to_malavi(haem_asv, primer = "haem", window_first = 1)
 nchar(framed_h)          # 479
@@ -129,8 +131,8 @@ substr(framed, 478, 479) # "NN": the two right-pad Ns
 framed_478 <- frame_to_malavi(leuc_asv, primer = "leuc", window_first = 2)
 nchar(framed_478)        # 478
 
-## an arbitrary primer set covering frame positions 24-479 (clean ASV 456 bp),
-## lined up with the bundled release
+## an arbitrary primer set covering frame columns 24-479 (barcode positions
+## 23-478; clean ASV 456 bp), lined up with the bundled release
 asv456 <- paste(rep("C", 456), collapse = "")
 frame_to_malavi(asv456, frame_start = 24, frame_end = 479)
 }

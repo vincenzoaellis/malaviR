@@ -45,7 +45,9 @@ A \code{data.frame} with one row per alignment position (one row per
   column of the alignment):
   \describe{
     \item{\code{position}}{the site's index along the barcode, i.e. its 1-based
-      column number in the alignment (1 = first aligned base).}
+      column number in the alignment (1 = first aligned base). For a
+      479-column release that is the frame position (1-479); for a release cut
+      to the 478 bp barcode it is the barcode position (1-478).}
     \item{\code{codon_position}}{where the site falls within its codon: 1, 2,
       or 3. In a 479-column alignment reading frame 1 starts at position 1
       (position 1 -> 1, 2 -> 2, 3 -> 3, 4 -> 1, ...). In the 478-column
