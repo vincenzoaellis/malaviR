@@ -2,6 +2,7 @@
 ## Release data ships in inst/extdata as:
 ##   malavi_db_<date>.rds     (tables + alignment)
 ##   malavi_blast_<date>.rds  (DECIPHER db + index)
+##   malavi_cytb_extended_<date>.rds  (longer cytochrome b reads)
 ## Versions are the <date> tags in the file names. These helpers are not exported.
 
 ## List the version tags available for a given file prefix, newest first.

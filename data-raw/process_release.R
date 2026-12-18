@@ -12,13 +12,15 @@
 ## A release zip contains one folder with 5 .xlsx tables + the .fas alignment
 ## (MalAvi_<date>.fas), all stamped with the release date (from 2026-09-25 also
 ## LineageHistory and GenomicResources; from the edition after 2026-09-15 also
-## RemovedRecords and LineageNames, and a second .fas, CytbExtended_<date>.fas, which
-## is not bundled). This script writes two files per release:
+## RemovedRecords and LineageNames, and a second .fas, CytbExtended_<date>.fas, with the
+## longer reads that are not in GenBank). This script writes three files per release:
 ##   inst/extdata/malavi_db_<date>.rds    — list of the tables + alignment (DNAbin)
 ##   inst/extdata/malavi_blast_<date>.rds — list(db = ungapped DNAStringSet,
 ##                                               index = DECIPHER InvertedIndex)
+##   inst/extdata/malavi_cytb_extended_<date>.rds — the longer reads (DNAbin list, empty
+##                                                  when the release has none)
 ##
-## Decision: ship the latest release only -> older malavi_db_*/malavi_blast_*
+## Decision: ship the latest release only -> older malavi_db_*/malavi_blast_*/malavi_cytb_extended_*
 ## .rds files in inst/extdata are pruned (set KEEP below to keep more).
 ## The original .zip stays in data-raw/ for provenance.
 ## ---------------------------------------------------------------------------
@@ -223,6 +225,13 @@ db_out <- file.path(outdir, sprintf("malavi_db_%s.rds", date_tag))
 saveRDS(db_bundle, db_out, compress = "xz")
 message("Wrote ", db_out, " (", round(file.size(db_out) / 1e3), " KB)")
 
+## --- the longer cytochrome b reads ------------------------------------------
+extended_reads <- release_files_env$.malavi_read_extended_reads(files, date_tag,
+                                                                tables$genomic_resources)
+extended_out <- file.path(outdir, sprintf("malavi_cytb_extended_%s.rds", date_tag))
+saveRDS(extended_reads, extended_out, compress = "xz")
+message("Wrote ", extended_out, " (", length(extended_reads), " longer reads)")
+
 ## --- build the DECIPHER BLAST index ------------------------------------------
 ## Mirrors MalAviBLAST/app.R: RemoveGaps() then IndexSeqs() on the ungapped db.
 if (requireNamespace("DECIPHER", quietly = TRUE) &&
@@ -253,5 +262,6 @@ prune <- function(pattern) {
 }
 prune("^malavi_db_.*\\.rds$")
 prune("^malavi_blast_.*\\.rds$")
+prune("^malavi_cytb_extended_.*\\.rds$")
 
 message("DONE process_release.R for ", date_tag)

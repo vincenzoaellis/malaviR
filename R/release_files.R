@@ -177,6 +177,26 @@
   tables
 }
 
+## The longer cytochrome b reads of a release (CytbExtended_<date>.fas) as a DNAbin list,
+## each named "ACCESSION LINEAGE_NAME"; an empty list when the release has none. The
+## reads must be exactly those of the Genomic Resources rows of type cytb_extended that
+## are not in GenBank, so a release whose file is missing or incomplete is refused
+## instead of being bundled without its reads.
+.malavi_read_extended_reads <- function(files, date_tag, genomic_resources) {
+  path <- files[basename(files) == paste0("CytbExtended_", date_tag, ".fas")]
+  reads <- if (length(path) == 0L) structure(list(), class = "DNAbin") else ape::read.FASTA(path)
+  listed <- genomic_resources[genomic_resources$RESOURCE_TYPE %in% "cytb_extended" &
+                                !genomic_resources$DATABASE %in% "GenBank", ]
+  expected <- paste(listed$ACCESSION, listed$LINEAGE_NAME)
+  if (!identical(sort(as.character(names(reads))), sort(expected))) {
+    stop("CytbExtended_", date_tag, ".fas does not hold exactly the longer reads listed in ",
+         "Genomic Resources; they differ in: ",
+         paste(c(setdiff(expected, names(reads)), setdiff(names(reads), expected)),
+               collapse = ", "), call. = FALSE)
+  }
+  reads
+}
+
 ## ---- the blank-cell export artifact ---------------------------------------------
 ##
 ## Some MalAvi release spreadsheets encode an empty cell as a shared-string cell

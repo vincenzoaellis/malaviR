@@ -14,6 +14,9 @@ name of each. It covers the updates of all releases, so for these names it repor
 - Lineage History has four columns more than in version 1.3.3: `OLD_LABEL`, `NEW_LABEL`,
   `OLD_GENBANK_ACC` and `SEQ`. Genomic Resources no longer has the column `SOURCE`. For a
   release that predates these tables the empty table has the same columns, 14 and 10.
+- `extract_cytb_extended()` (new) returns the 45 cytochrome *b* reads of this release that
+  are longer than the barcode and are not in GenBank. Each is named by the accession and
+  the lineage of its row in Genomic Resources.
 - The `taxonomy` dataset covers the 2,314 host names of this release.
 
 **The barcode window.** The cytochrome *b* barcode frame is 479 columns (gene positions

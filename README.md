@@ -44,6 +44,7 @@ malavi_version("all")   # every release bundled with this version of the package
 hosts_dat <- extract_table("Hosts and Sites Table")   # one of the nine MalAvi tables you can access
 aln   <- extract_alignment()                       # the cyt b alignment (it's stored as a DNAbin object...it's just one alignment, no more long vs. all seqs. But also see the sections on synonymies and ambiguous pairs below for some new controls for filtering the alignment)
 plas  <- extract_alignment(genus = "Plasmodium")   # you can filter the alignment by parasite genus
+long  <- extract_cytb_extended()                   # reads longer than the barcode that are not in GenBank
 ```
 
 ### BLAST-like search
