@@ -1,6 +1,6 @@
 # malaviR 1.4.0
 
-**A new MalAvi release.** The bundled data are release <P>, which replaces release
+**A new MalAvi release.** The bundled data are release 2026-12-18, which replaces release
 2026-09-15. It has 5,197 lineages, and its alignment is 478 columns wide (see the barcode
 window below). Of the 5,550 lineage names of release 2026-09-15, 162 are merged into
 another lineage, 204 are removed, 53 keep their name with an updated sequence, and 5,131
@@ -20,7 +20,7 @@ name of each. It covers the updates of all releases, so for these names it repor
 - The `taxonomy` dataset covers the 2,314 host names of this release.
 
 **The barcode window.** The cytochrome *b* barcode frame is 479 columns (gene positions
-235-713), and releases up to 2026-09-15 contain all of it. Release <P> contains
+235-713), and releases up to 2026-09-15 contain all of it. Release 2026-12-18 contains
 frame columns 2-479 instead: a 478 bp barcode with positions numbered 1-478, without the
 first frame column, which is the last base of the forward primer. A bundled release now
 states which it holds, as `metadata$window_first` in the bundle (1: the whole frame; 2: the
